@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Compare Tool</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 60px auto;
+            padding: 0 40px;
+            line-height: 1.5;
+            color: #333;
+            background-color: #FFFFFF;
+        }
+        header {
+            background: #B4E3F8;
+            padding: 35px 50px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        h1 {
+            color: #2c3e50;
+            margin: 0 0 8px 0;
+        }
+        header p {
+            margin: 0;
+            color: #2c3e50;
+        }
+        .input-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .text-box-container {
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #2c3e50;
+        }
+        textarea {
+            width: 100%;
+            height: 220px;
+            padding: 15px;
+            border: 2px solid #D4E6F1;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 14px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #2980b9;
+        }
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        button {
+            background-color: #F7B5DA;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button.secondary {
+            background-color: #95a5a6;
+        }
+        button.secondary:hover {
+            background-color: #7f8c8d;
+        }
+        .mode-toggle {
+            margin-left: auto;
+            font-size: 14px;
+        }
+        .result-box {
+            background: #f9fbfc;
+            border: 2px solid #B4E3F8;
+            border-radius: 8px;
+            padding: 25px;
+            min-height: 100px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+        .diff-added {
+            background-color: #d4f8d4;
+            color: #155724;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        .diff-removed {
+            background-color: #ffd6d6;
+            color: #721c24;
+            text-decoration: line-through;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+        .legend {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        @media (max-width: 768px) {
+            .input-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Text Compare</h1>
+        <p>Paste two blocks of text below to highlight what changed between them.</p>
+    </header>
+
+    <div class="input-grid">
+        <div class="text-box-container">
+            <label for="text1">Original Text</label>
+            <textarea id="text1" placeholder="Paste your first block of text here..."></textarea>
+        </div>
+        <div class="text-box-container">
+            <label for="text2">Modified Text</label>
+            <textarea id="text2" placeholder="Paste your second block of text here..."></textarea>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="runCompare()">Compare Text</button>
+        <button class="secondary" onclick="clearAll()">Clear</button>
+        <div class="mode-toggle">
+            <label>
+                <input type="radio" name="mode" value="words" checked onchange="runCompare()"> Compare by Word
+            </label>
+            &nbsp;&nbsp;
+            <label>
+                <input type="radio" name="mode" value="lines" onchange="runCompare()"> Compare by Line
+            </label>
+        </div>
+    </div>
+
+    <div class="legend">
+        <span><span class="diff-removed">Removed text</span></span>
+        <span><span class="diff-added">Added text</span></span>
+    </div>
+
+    <div id="output" class="result-box">Differences will appear here...</div>
+
+    <script>
+        function escapeHTML(str) {
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+        }
+
+        // Longest Common Subsequence diff algorithm
+        function computeDiff(arr1, arr2) {
+            const m = arr1.length;
+            const n = arr2.length;
+            const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    if (arr1[i - 1] === arr2[j - 1]) {
+                        dp[i][j] = dp[i - 1][j - 1] + 1;
+                    } else {
+                        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                    }
+                }
+            }
+
+            let i = m, j = n;
+            const result = [];
+
+            while (i > 0 || j > 0) {
+                if (i > 0 && j > 0 && arr1[i - 1] === arr2[j - 1]) {
+                    result.unshift({ type: 'same', value: arr1[i - 1] });
+                    i--;
+                    j--;
+                } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+                    result.unshift({ type: 'added', value: arr2[j - 1] });
+                    j--;
+                } else {
+                    result.unshift({ type: 'removed', value: arr1[i - 1] });
+                    i--;
+                }
+            }
+            return result;
+        }
+
+        function runCompare() {
+            const text1 = document.getElementById('text1').value;
+            const text2 = document.getElementById('text2').value;
+            const output = document.getElementById('output');
+            const mode = document.querySelector('input[name="mode"]:checked').value;
+
+            if (!text1 && !text2) {
+                output.innerHTML = "Differences will appear here...";
+                return;
+            }
+
+            let tokens1, tokens2, separator;
+
+            if (mode === 'lines') {
+                tokens1 = text1.split('\n');
+                tokens2 = text2.split('\n');
+                separator = '\n';
+            } else {
+                // Split while preserving whitespace tokens so spacing stays intact
+                tokens1 = text1.split(/(\s+)/);
+                tokens2 = text2.split(/(\s+)/);
+                separator = '';
+            }
+
+            const diff = computeDiff(tokens1, tokens2);
+            let html = '';
+
+            diff.forEach((part, index) => {
+                const safeText = escapeHTML(part.value);
+                if (part.type === 'added') {
+                    html += `<span class="diff-added">${safeText}</span>`;
+                } else if (part.type === 'removed') {
+                    html += `<span class="diff-removed">${safeText}</span>`;
+                } else {
+                    html += safeText;
+                }
+                if (separator && index < diff.length - 1) {
+                    html += separator;
+                }
+            });
+
+            output.innerHTML = html || "No differences found — both texts are identical!";
+        }
+
+        function clearAll() {
+            document.getElementById('text1').value = '';
+            document.getElementById('text2').value = '';
+            document.getElementById('output').innerHTML = 'Differences will appear here...';
+        }
+    </script>
+
+</body>
+</html>
