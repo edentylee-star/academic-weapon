@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Counter</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 60px auto;
+            padding: 0 40px;
+            line-height: 1.5;
+            color: #333;
+            background-color: #FFFFFF;
+        }
+        header {
+            background: #B4E3F8;
+            padding: 35px 50px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        h1 {
+            color: #2c3e50;
+            margin: 0 0 8px 0;
+        }
+        header p {
+            margin: 0;
+            color: #2c3e50;
+        }
+        .text-box-container {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 20px;
+        }
+        label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #2c3e50;
+        }
+        textarea {
+            width: 100%;
+            height: 260px;
+            padding: 15px;
+            border: 2px solid #D4E6F1;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 14px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #2980b9;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        button {
+            background-color: #F7B5DA;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button.secondary {
+            background-color: #95a5a6;
+        }
+        button.secondary:hover {
+            background-color: #7f8c8d;
+        }
+        .toggle-container {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f9fbfc;
+            border: 2px solid #D4E6F1;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .toggle-container input {
+            width: 18px;
+            height: 18px;
+            accent-color: #2980b9;
+            cursor: pointer;
+        }
+        .toggle-container span {
+            font-weight: bold;
+            color: #2c3e50;
+            font-size: 14px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #f9fbfc;
+            border: 2px solid #B4E3F8;
+            border-radius: 8px;
+            padding: 25px 20px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 36px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        .stat-label {
+            font-size: 14px;
+            font-weight: bold;
+            color: #5d6d7e;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .status-note {
+            font-size: 13px;
+            color: #5d6d7e;
+            background: #f9fbfc;
+            border-left: 4px solid #F7B5DA;
+            padding: 10px 15px;
+            border-radius: 4px;
+        }
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .toggle-container {
+                margin-left: 0;
+                width: 100%;
+                box-sizing: border-box;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Word Counter</h1>
+        <p>Paste your essay or text below to check word, character, and paragraph counts.</p>
+    </header>
+
+    <div class="text-box-container">
+        <label for="textInput">Your Text</label>
+        <textarea id="textInput" placeholder="Paste or type your text here..." oninput="updateCounts()"></textarea>
+    </div>
+
+    <div class="controls">
+        <button onclick="updateCounts()">Count Words</button>
+        <button class="secondary" onclick="clearText()">Clear</button>
+        
+        <label class="toggle-container" for="excludeRefs">
+            <input type="checkbox" id="excludeRefs" onchange="updateCounts()">
+            <span>Excluding references</span>
+        </label>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div id="wordCount" class="stat-number">0</div>
+            <div class="stat-label">Words</div>
+        </div>
+        <div class="stat-card">
+            <div id="charCount" class="stat-number">0</div>
+            <div class="stat-label">Characters</div>
+        </div>
+        <div class="stat-card">
+            <div id="charNoSpaceCount" class="stat-number">0</div>
+            <div class="stat-label">Characters (no spaces)</div>
+        </div>
+        <div class="stat-card">
+            <div id="paraCount" class="stat-number">0</div>
+            <div class="stat-label">Paragraphs</div>
+        </div>
+    </div>
+
+    <div id="statusNote" class="status-note">
+        Counting all text in the box.
+    </div>
+
+    <script>
+        function stripReferences(text) {
+            let cleaned = text;
+            let removedBibliography = false;
+            let removedCitations = 0;
+
+            // 1. Cut off everything starting from a standalone Reference/Bibliography/Works Cited heading
+            const refSectionRegex = /\n\s*(?:references|bibliography|works cited|reference list|sources)\s*:?\s*\n[\s\S]*$/i;
+            if (refSectionRegex.test(cleaned)) {
+                cleaned = cleaned.replace(refSectionRegex, '');
+                removedBibliography = true;
+            }
+
+            // 2. Remove in-text parenthetical citations like (Smith, 2020), (Smith & Jones, 2021, p. 14), (Doe et al., 2019)
+            const apaMlaRegex = /\([A-Z][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+(?:\s+(?:&|and)\s+[A-Z][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+|\s+et\s+al\.)?(?:,\s*(?:n\.d\.|\d{4}[a-z]?))?(?:,\s*pp?\.\s*\d+(?:[-–]\d+)?)?(?:;\s*[A-Z][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+[^)]*)?\)/g;
+            cleaned = cleaned.replace(apaMlaRegex, () => {
+                removedCitations++;
+                return '';
+            });
+
+            // 3. Remove numeric bracket citations like [1], [2, 3], [1-5]
+            const numericCitationRegex = /\[\d+(?:\s*[-–,]\s*\d+)*\]/g;
+            cleaned = cleaned.replace(numericCitationRegex, () => {
+                removedCitations++;
+                return '';
+            });
+
+            return { cleaned, removedBibliography, removedCitations };
+        }
+
+        function updateCounts() {
+            const rawText = document.getElementById('textInput').value;
+            const excludeRefs = document.getElementById('excludeRefs').checked;
+            const statusNote = document.getElementById('statusNote');
+
+            let processedText = rawText;
+
+            if (excludeRefs && rawText.trim().length > 0) {
+                const result = stripReferences(rawText);
+                processedText = result.cleaned;
+
+                const notes = [];
+                if (result.removedBibliography) notes.push("reference list at the bottom excluded");
+                if (result.removedCitations > 0) notes.push(`${result.removedCitations} in-text citation(s) excluded`);
+
+                statusNote.textContent = notes.length > 0
+                    ? `Excluding references: ${notes.join(' and ')}.`
+                    : "Excluding references is ON (no reference list or citations detected).";
+            } else {
+                statusNote.textContent = excludeRefs
+                    ? "Excluding references is ON."
+                    : "Counting all text in the box.";
+            }
+
+            const trimmed = processedText.trim();
+
+            // Word count
+            const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+
+            // Character counts
+            const chars = processedText.length;
+            const charsNoSpace = processedText.replace(/\s/g, '').length;
+
+            // Paragraph count
+            const paragraphs = trimmed ? trimmed.split(/\n\s*\n/).filter(p => p.trim().length > 0).length : 0;
+
+            document.getElementById('wordCount').textContent = words.toLocaleString();
+            document.getElementById('charCount').textContent = chars.toLocaleString();
+            document.getElementById('charNoSpaceCount').textContent = charsNoSpace.toLocaleString();
+            document.getElementById('paraCount').textContent = paragraphs.toLocaleString();
+        }
+
+        function clearText() {
+            document.getElementById('textInput').value = '';
+            updateCounts();
+        }
+    </script>
+
+</body>
+</html>
