@@ -1,20 +1,449 @@
-with open("racp-qbank-v2.html", "r", encoding="utf-8") as f:
-    html = f.read()
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RACP Basic Training MCQ Question Bank</title>
+<style>
+  :root {
+    --blue: #B4E3F8;
+    --blue-dark: #2563eb;
+    --blue-soft: #eef8fe;
+    --pink: #F7B5DA;
+    --pink-dark: #db2777;
+    --pink-soft: #fdf2f8;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --green: #16a34a;
+    --green-bg: #dcfce7;
+    --red: #dc2626;
+    --red-bg: #fee2e2;
+    --amber: #d97706;
+    --amber-bg: #fef3c7;
+  }
 
-# 1. Remove the <header>...</header> block inside .container
-start_idx = html.find("<header>")
-end_idx = html.find("</header>") + len("</header>")
-assert start_idx != -1 and end_idx != -1, "Header not found"
-html_no_header = html[:start_idx] + html[end_idx:]
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    margin: 0;
+    padding: 0;
+    line-height: 1.5;
+  }
 
-# 2. Relocate the three header action buttons into the top bar/mode-pills so functionality isn't lost
-old_mode_pills = """      <label style="margin-left:auto;font-size:0.84rem;display:flex;align-items:center;gap:6px;cursor:pointer;">
-        <input type="checkbox" id="toggle-recall" checked onchange="renderCurrentQuestion()">
-        Active Recall Scratchpad before MCQs
-      </label>
-    </div>"""
+  .container {
+    max-width: 1120px;
+    margin: 28px auto;
+    padding: 0 20px 60px;
+  }
 
-new_mode_pills = """      <label style="margin-left:auto;font-size:0.84rem;display:flex;align-items:center;gap:6px;cursor:pointer;">
+  /* Buttons */
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: transform 0.12s, opacity 0.15s, background 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { opacity: 0.92; transform: translateY(-1px); }
+  .btn-pink { background: var(--pink); color: #4a042e; }
+  .btn-dark { background: #0f172a; color: #ffffff; }
+  .btn-white { background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; }
+  .btn-blue { background: #0284c7; color: #ffffff; }
+
+  /* Stats Bar */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat-val { font-size: 1.4rem; font-weight: 700; margin-top: 2px; color: #0f172a; }
+
+  /* Controls & Filters */
+  .controls-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+  .controls-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    align-items: end;
+  }
+  .control-group label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+  select, input[type="text"], textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 0.92rem;
+    font-family: inherit;
+    background: #fff;
+    color: var(--ink);
+  }
+  .mode-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    align-items: center;
+  }
+  .pill {
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 0.83rem;
+    font-weight: 600;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    cursor: pointer;
+  }
+  .pill.active {
+    background: var(--pink);
+    border-color: #f472b6;
+    color: #4a042e;
+  }
+
+  /* Discipline Mastery Drawer */
+  .discipline-overview {
+    display: none;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .discipline-overview.open { display: grid; }
+  .disc-tile {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .disc-tile:hover { border-color: #38bdf8; }
+  .disc-tile-top { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.85rem; }
+  .disc-tile-sub { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+  .bar-bg { height: 6px; background: #e2e8f0; border-radius: 99px; margin-top: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #0284c7; border-radius: 99px; }
+
+  /* Question Card */
+  .q-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 26px 28px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  }
+  .q-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .tag {
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+  .tag-disc { background: var(--blue-soft); color: #0369a1; border: 1px solid #bae6fd; }
+  .tag-sci { background: var(--pink-soft); color: #9d174d; border: 1px solid #fbcfe8; }
+  .tag-tier1 { background: #ecfdf5; color: #047857; }
+  .tag-tier2 { background: #fffbeb; color: #b45309; }
+  .tag-tier3 { background: #fef2f2; color: #b91c1c; }
+  .tag-srs { background: #f1f5f9; color: #475569; margin-left: auto; }
+
+  .q-stem {
+    font-size: 1.04rem;
+    color: #0f172a;
+    margin-bottom: 18px;
+    white-space: pre-line;
+  }
+
+  /* Active Recall Scratchpad */
+  .recall-box {
+    background: #f8fafc;
+    border: 1.5px dashed #93c5fd;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .recall-box label {
+    display: block;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: #0369a1;
+    margin-bottom: 6px;
+  }
+  .recall-box textarea {
+    min-height: 76px;
+    resize: vertical;
+    margin-bottom: 10px;
+  }
+
+  /* Options */
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .option-btn {
+    text-align: left;
+    padding: 13px 16px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    font-size: 0.96rem;
+    cursor: pointer;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .option-btn:hover:not(:disabled) {
+    border-color: #38bdf8;
+    background: var(--blue-soft);
+  }
+  .option-btn.correct {
+    border-color: var(--green);
+    background: var(--green-bg);
+    color: #14532d;
+    font-weight: 600;
+  }
+  .option-btn.wrong {
+    border-color: var(--red);
+    background: var(--red-bg);
+    color: #7f1d1d;
+  }
+  .opt-letter {
+    font-weight: 700;
+    min-width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.84rem;
+  }
+
+  /* Rationale & SRS Rating */
+  .rationale-box {
+    display: none;
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+    margin-top: 10px;
+  }
+  .rationale-box.visible { display: block; }
+  .user-note-recap {
+    background: #eff6ff;
+    border-left: 4px solid #3b82f6;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+  }
+  .rationale-text {
+    background: #f8fafc;
+    padding: 14px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 0.94rem;
+    margin-bottom: 16px;
+  }
+  .srs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--pink-soft);
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid #fbcfe8;
+  }
+  .srs-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .srs-btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    font-weight: 700;
+    font-size: 0.84rem;
+    cursor: pointer;
+    color: #fff;
+  }
+  .srs-again { background: #dc2626; }
+  .srs-hard { background: #d97706; }
+  .srs-good { background: #0284c7; }
+  .srs-easy { background: #16a34a; }
+
+  /* Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    max-width: 680px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px 28px;
+  }
+  .modal h2 { margin-top: 0; }
+  .form-grid { display: grid; gap: 12px; }
+
+  /* Print / PDF Export Styling */
+  #print-report { display: none; }
+  @media print {
+    body { background: #fff; color: #000; }
+    .no-print { display: none !important; }
+    #print-report { display: block !important; }
+    .print-header {
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+    }
+    .print-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .print-stat {
+      border: 1px solid #cbd5e1;
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+    .print-item {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+    }
+    .print-badge-ok { color: #15803d; font-weight: 700; }
+    .print-badge-err { color: #b91c1c; font-weight: 700; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container no-print">
+
+  <!-- Summary KPIs -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Due for Review</div>
+      <div class="stat-val" id="stat-due">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Completed Attempts</div>
+      <div class="stat-val" id="stat-completed">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Overall Accuracy</div>
+      <div class="stat-val" id="stat-accuracy">0%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Mastered Cards</div>
+      <div class="stat-val" id="stat-mastered">0 / 0</div>
+    </div>
+  </div>
+
+  <!-- Filter & Sort Controls -->
+  <div class="controls-card">
+    <div class="controls-row">
+      <div class="control-group">
+        <label for="filter-discipline">Filter by RACP Discipline</label>
+        <select id="filter-discipline" onchange="resetQueueAndRender()">
+          <option value="ALL">All 18 RACP Disciplines</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="filter-science">Filter by Foundation Science</label>
+        <select id="filter-science" onchange="resetQueueAndRender()">
+          <option value="ALL">All Foundational Sciences</option>
+          <option value="Anatomy & Physiology">Anatomy &amp; Physiology</option>
+          <option value="Pathology & Pathophysiology">Pathology &amp; Pathophysiology</option>
+          <option value="Pharmacology & Therapeutics">Pharmacology &amp; Therapeutics</option>
+          <option value="Clinical Reasoning & Diagnostics">Clinical Reasoning &amp; Diagnostics</option>
+          <option value="Epidemiology & Population Health">Epidemiology &amp; Population Health</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="sort-by">Sort Question Queue By</label>
+        <select id="sort-by" onchange="resetQueueAndRender()">
+          <option value="adaptive">Adaptive Difficulty + Due First (Recommended)</option>
+          <option value="discipline_asc">Discipline (A &rarr; Z)</option>
+          <option value="discipline_desc">Discipline (Z &rarr; A)</option>
+          <option value="science_asc">Foundation Science (A &rarr; Z)</option>
+          <option value="difficulty_asc">Difficulty (Tier 1 &rarr; Tier 3)</option>
+          <option value="difficulty_desc">Difficulty (Tier 3 &rarr; Tier 1)</option>
+          <option value="due_first">Spaced Repetition Due Date</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="filter-tier">Difficulty Tier Override</label>
+        <select id="filter-tier" onchange="resetQueueAndRender()">
+          <option value="ADAPTIVE">Auto-Escalate by Progress</option>
+          <option value="ALL">Show All Tiers (1–3)</option>
+          <option value="1">Tier 1: Core Foundations</option>
+          <option value="2">Tier 2: Diagnostic Synthesis</option>
+          <option value="3">Tier 3: Complex DWE Management</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="mode-pills">
+      <span style="font-size:0.8rem;font-weight:700;color:var(--muted);">Study Mode:</span>
+      <button class="pill active" id="pill-due" onclick="setStudyMode('due')">Due + Unseen Queue</button>
+      <button class="pill" id="pill-all" onclick="setStudyMode('all')">All Matching Questions</button>
+      <button class="pill" id="pill-incorrect" onclick="setStudyMode('incorrect')">Incorrect / Hard Review</button>
+      <label style="margin-left:auto;font-size:0.84rem;display:flex;align-items:center;gap:6px;cursor:pointer;">
         <input type="checkbox" id="toggle-recall" checked onchange="renderCurrentQuestion()">
         Active Recall Scratchpad before MCQs
       </label>
@@ -23,11 +452,839 @@ new_mode_pills = """      <label style="margin-left:auto;font-size:0.84rem;displ
       <button class="btn btn-white" onclick="toggleOverview()">&#128202; Syllabus &amp; Tiers</button>
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">&#128196; Export Progress PDF</button>
-    </div>"""
+    </div>
 
-html_no_header = html_no_header.replace(old_mode_pills, new_mode_pills)
+    <!-- Collapsible Discipline Breakdown -->
+    <div class="discipline-overview" id="discipline-overview"></div>
+  </div>
 
-with open("racp-qbank-v3.html", "w", encoding="utf-8") as f:
-    f.write(html_no_header)
+  <!-- Main Question Card -->
+  <div class="q-card" id="question-container"></div>
+</div>
 
-print("Saved racp-qbank-v3.html successfully.")
+<!-- Add / Import Modal -->
+<div class="modal-backdrop no-print" id="add-modal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2>Add Custom RACP MCQ</h2>
+      <button class="btn btn-white" onclick="closeModal()">&#10005;</button>
+    </div>
+    <div class="form-grid">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+        <div>
+          <label>Discipline</label>
+          <select id="new-disc"></select>
+        </div>
+        <div>
+          <label>Foundation Science</label>
+          <select id="new-sci">
+            <option value="Anatomy & Physiology">Anatomy &amp; Physiology</option>
+            <option value="Pathology & Pathophysiology">Pathology &amp; Pathophysiology</option>
+            <option value="Pharmacology & Therapeutics">Pharmacology &amp; Therapeutics</option>
+            <option value="Clinical Reasoning & Diagnostics">Clinical Reasoning &amp; Diagnostics</option>
+            <option value="Epidemiology & Population Health">Epidemiology &amp; Population Health</option>
+          </select>
+        </div>
+        <div>
+          <label>Difficulty Tier</label>
+          <select id="new-tier">
+            <option value="1">Tier 1 (Core)</option>
+            <option value="2">Tier 2 (Synthesis)</option>
+            <option value="3">Tier 3 (DWE Complex)</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label>Clinical Vignette / Question Stem</label>
+        <textarea id="new-stem" rows="3" placeholder="Enter clinical presentation, labs, and lead-in question..."></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input type="text" id="new-opt0" placeholder="Option A">
+        <input type="text" id="new-opt1" placeholder="Option B">
+        <input type="text" id="new-opt2" placeholder="Option C">
+        <input type="text" id="new-opt3" placeholder="Option D">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;">
+        <div>
+          <label>Correct Option</label>
+          <select id="new-ans">
+            <option value="0">Option A</option>
+            <option value="1">Option B</option>
+            <option value="2">Option C</option>
+            <option value="3">Option D</option>
+          </select>
+        </div>
+        <div>
+          <label>RACP Knowledge Guide Rationale</label>
+          <input type="text" id="new-rat" placeholder="Explanation & guideline reference...">
+        </div>
+      </div>
+      <button class="btn btn-pink" onclick="saveCustomMCQ()">Save to Question Bank</button>
+    </div>
+  </div>
+</div>
+
+<!-- Dedicated Printable PDF Report Container -->
+<div id="print-report"></div>
+
+<script>
+const DISCIPLINES = [
+  "Cardiology", "Dermatology", "Endocrinology", "Gastroenterology",
+  "General Medicine", "Genetic and Metabolic Medicine", "Geriatric Medicine",
+  "Haematology", "Immunology and Allergy", "Infectious Diseases",
+  "Medical Obstetrics", "Medical Oncology", "Nephrology", "Neurology",
+  "Palliative Medicine", "Pharmacology, Toxicology and Addiction Medicine",
+  "Respiratory and Sleep Medicine", "Rheumatology"
+];
+
+const DEFAULT_QUESTIONS = [
+  // Cardiology
+  { id: "card-1", discipline: "Cardiology", science: "Anatomy & Physiology", tier: 1,
+    stem: "A 66-year-old man presents with acute inferior ST-elevation myocardial infarction (leads II, III, aVF) accompanied by hypotension (BP 84/52 mmHg), elevated jugular venous pressure with Kussmaul sign, and clear lung fields. Which coronary artery territory and anatomical structure are most likely occluded?",
+    options: ["Proximal right coronary artery causing right ventricular infarction", "Left circumflex artery causing posterolateral papillary muscle rupture", "Proximal left anterior descending artery causing anterior wall stunning", "Obtuse marginal branch causing isolated lateral wall ischaemia"],
+    answer: 0,
+    rationale: "Inferior STEMI with hypotension, elevated JVP (Kussmaul sign), and clear lung fields is classic for right ventricular infarction due to proximal RCA occlusion prior to the acute marginal branches. Preload preservation is essential; nitrates are contraindicated." },
+  { id: "card-2", discipline: "Cardiology", science: "Pathology & Pathophysiology", tier: 2,
+    stem: "A 58-year-old woman with hypertrophic obstructive cardiomyopathy develops worsening exertional dyspnoea and presyncope. On examination, her harsh crescendo-decrescendo systolic murmur at the left sternal edge increases in intensity during the strain phase of the Valsalva manoeuvre. Which physiological mechanism explains this finding?",
+    options: ["Reduced left ventricular end-diastolic volume increases systolic anterior motion of the mitral valve", "Increased systemic vascular resistance augments aortic regurgitant fraction", "Increased venous return elevates right ventricular stroke volume across a stenotic pulmonary valve", "Decreased heart rate prolongs diastolic filling across a calcified aortic valve"],
+    answer: 0,
+    rationale: "Valsalva strain reduces venous return and LV preload, decreasing LV cavity size and bringing the interventricular septum closer to the anterior mitral valve leaflet, worsening dynamic LV outflow tract obstruction." },
+  { id: "card-3", discipline: "Cardiology", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 71-year-old man with HFrEF (LVEF 28%), NYHA Class III symptoms, eGFR 38 mL/min/1.73m², and serum potassium 4.6 mmol/L is established on bisoprolol, empagliflozin, and spironolactone. His BP is 118/72 mmHg and he remains on ramipril 5 mg BD. What is the most appropriate evidence-based medication adjustment to reduce cardiovascular mortality?",
+    options: ["Cease ramipril for a 36-hour washout period and initiate sacubitril/valsartan", "Add sacubitril/valsartan immediately alongside ramipril", "Switch bisoprolol to ivabradine regardless of sinus rhythm rate", "Discontinue spironolactone due to eGFR < 45 mL/min/1.73m²"],
+    answer: 0,
+    rationale: "In symptomatic HFrEF, switching from an ACE inhibitor to an ARNI (sacubitril/valsartan) reduces CV death and HF hospitalisation (PARADIGM-HF). A mandatory 36-hour washout from ramipril is required to prevent bradykinin-mediated angioedema." },
+
+  // Dermatology
+  { id: "derm-1", discipline: "Dermatology", science: "Pathology & Pathophysiology", tier: 1,
+    stem: "A 74-year-old man presents with tense, fluid-filled bullae arising on erythematous, urticarial plaques over his flexural forearms and lower abdomen. Oral mucosa is spared. Direct immunofluorescence of perilesional skin shows linear IgG and C3 deposition along the dermo-epidermal junction. What is the diagnosis?",
+    options: ["Bullous pemphigoid", "Pemphigus vulgaris", "Dermatitis herpetiformis", "Stevens-Johnson syndrome"],
+    answer: 0,
+    rationale: "Bullous pemphigoid affects older adults with tense subepidermal bullae, minimal mucosal involvement, and linear IgG/C3 along the basement membrane zone (targeting BP180/BP230). Pemphigus vulgaris causes flaccid intraepidermal blisters with prominent mucosal erosions and intercellular 'net-like' IgG." },
+  { id: "derm-2", discipline: "Dermatology", science: "Pharmacology & Therapeutics", tier: 2,
+    stem: "A 42-year-old man of Han Chinese ancestry is newly diagnosed with focal epilepsy and gout. Before initiating carbamazepine or allopurinol, pharmacogenomic testing is requested to prevent Stevens-Johnson syndrome / toxic epidermal necrolysis. Which HLA alleles correspond to carbamazepine and allopurinol hypersensitivity respectively?",
+    options: ["HLA-B*15:02 and HLA-B*58:01", "HLA-B*57:01 and HLA-B*27", "HLA-DRB1*04:01 and HLA-DQ2", "HLA-B*51 and HLA-A*29"],
+    answer: 0,
+    rationale: "HLA-B*15:02 strongly predicts carbamazepine-induced SJS/TEN in Han Chinese and Southeast Asian populations, while HLA-B*58:01 predicts allopurinol-induced SJS/TEN/DRESS. (HLA-B*57:01 is associated with abacavir hypersensitivity)." },
+  { id: "derm-3", discipline: "Dermatology", science: "Clinical Reasoning & Diagnostics", tier: 3,
+    stem: "Three weeks after starting sulfasalazine for inflammatory arthritis, a 36-year-old woman develops high fever (39.4°C), facial oedema, a widespread morbilliform eruption, cervical lymphadenopathy, eosinophilia (2.4 × 10⁹/L), atypical lymphocytes, and ALT 340 U/L. Aside from ceasing sulfasalazine, what is the cornerstone of acute management?",
+    options: ["Systemic corticosteroids (prednisolone 1 mg/kg/day) with slow taper over weeks", "Immediate intravenous immunoglobulin and cyclosporine monotherapy", "High-dose oral aciclovir for primary HHV-6 infection", "Topical betamethasone dipropionate and outpatient dermatology review in 4 weeks"],
+    answer: 0,
+    rationale: "This presentation meets RegiSCAR criteria for Drug Reaction with Eosinophilia and Systemic Symptoms (DRESS). Prompt cessation of the culprit drug and systemic corticosteroids with a prolonged taper (6–12 weeks) are required to prevent relapse and visceral organ failure." },
+
+  // Endocrinology
+  { id: "endo-1", discipline: "Endocrinology", science: "Anatomy & Physiology", tier: 1,
+    stem: "A 34-year-old woman presents with secondary amenorrhoea, galactorrhoea, and bitemporal hemianopia. MRI reveals a 16 mm pituitary macroadenoma compressing the optic chiasm. Which anatomical fibres are compressed to produce bitemporal hemianopia, and what is the primary physiological inhibitor of prolactin secretion?",
+    options: ["Crossing nasal retinal fibres; hypothalamic dopamine", "Uncrossed temporal retinal fibres; somatostatin", "Optic tract fibres; thyrotropin-releasing hormone", "Lateral geniculate body; gonadotropin-releasing hormone"],
+    answer: 0,
+    rationale: "Nasal retinal fibres (serving the temporal visual fields) decussate in the optic chiasm directly superior to the pituitary fossa. Prolactin is tonically inhibited by hypothalamic tuberoinfundibular dopamine via D2 receptors." },
+  { id: "endo-2", discipline: "Endocrinology", science: "Pathology & Pathophysiology", tier: 2,
+    stem: "A 49-year-old man with resistant hypertension and spontaneous hypokalaemia (K+ 2.9 mmol/L) has a plasma aldosterone-to-renin ratio elevated above the diagnostic cut-off. During a seated saline suppression test (2 L 0.9% NaCl over 4 hours), his post-infusion plasma aldosterone remains 340 pmol/L (non-suppressed). What is the next best step to lateralise the source?",
+    options: ["Adrenal CT followed by adrenal vein sampling (AVS) if surgical candidate", "24-hour urinary catecholamines and metanephrines", "1 mg overnight dexamethasone suppression test", "Immediate unilateral laparoscopic adrenalectomy based on biochemical results alone"],
+    answer: 0,
+    rationale: "Confirmed primary aldosteronism requires adrenal CT to exclude adrenocortical carcinoma, followed by adrenal vein sampling (AVS) in patients >35 years who are surgical candidates, because non-functioning adrenal incidentalomas are common and CT frequently misclassifies laterality." },
+  { id: "endo-3", discipline: "Endocrinology", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 68-year-old woman with severe postmenopausal osteoporosis (T-score -3.4 at lumbar spine, two prior vertebral fractures) completes 24 months of teriparatide therapy. What is the essential next step in her sequential bone management plan?",
+    options: ["Transition immediately to an antiresorptive agent (zoledronic acid or denosumab)", "Take a 2-year drug holiday to allow cortical remodelling", "Switch to romosozumab for an additional 24 months", "Continue teriparatide indefinitely with annual DXA monitoring"],
+    answer: 0,
+    rationale: "Anabolic bone gains achieved with teriparatide (PTH analogue) are rapidly lost upon discontinuation unless consolidated with an antiresorptive agent such as zoledronic acid or denosumab." },
+
+  // Gastroenterology
+  { id: "gastro-1", discipline: "Gastroenterology", science: "Pathology & Pathophysiology", tier: 1,
+    stem: "A 54-year-old man with Child-Pugh B cirrhosis presents with new-onset abdominal distension. Diagnostic paracentesis shows ascitic fluid albumin 11 g/L, serum albumin 33 g/L, and ascitic neutrophil count 0.12 × 10⁹/L. What is the Serum-Ascites Albumin Gradient (SAAG) and its most likely cause?",
+    options: ["SAAG 22 g/L; portal hypertension secondary to cirrhosis", "SAAG 11 g/L; peritoneal carcinomatosis", "SAAG 22 g/L; spontaneous bacterial peritonitis", "SAAG 11 g/L; tuberculous peritonitis"],
+    answer: 0,
+    rationale: "SAAG = Serum albumin (33) − Ascitic albumin (11) = 22 g/L (≥ 11 g/L), confirming portal hypertension. An ascitic PMN count < 0.25 × 10⁹/L excludes spontaneous bacterial peritonitis." },
+  { id: "gastro-2", discipline: "Gastroenterology", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 29-year-old woman with iron-deficiency anaemia and chronic diarrhoea undergoes serological testing for coeliac disease, which returns negative for anti-tissue transglutaminase IgA (tTG-IgA). Total serum IgA is undetectable (<0.05 g/L). What is the most appropriate next investigation?",
+    options: ["IgG-based coeliac serology (deamidated gliadin peptide IgG / tTG-IgG) and gastroscopy with duodenal biopsies", "Repeat tTG-IgA after 6 weeks of a strict gluten-free diet", "Faecal calprotectin and hydrogen breath test", "Capsule endoscopy without prior upper endoscopy"],
+    answer: 0,
+    rationale: "Selective IgA deficiency occurs in ~2–3% of patients with coeliac disease and causes false-negative IgA serology. Ordering IgG-specific serology (DGP-IgG/tTG-IgG) and proceeding to duodenal biopsy while on a gluten-containing diet is diagnostic." },
+  { id: "gastro-3", discipline: "Gastroenterology", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 61-year-old man with decompensated cirrhosis is admitted with haematemesis from oesophageal varices. Alongside resuscitation, IV terlipressin, and endoscopic band ligation, which pharmacological prophylaxis significantly reduces rebleeding and all-cause mortality?",
+    options: ["Intravenous ceftriaxone 1 g daily for up to 7 days", "Oral lactulose and rifaximin monotherapy", "Intravenous tranexamic acid bolus and infusion", "Prophylactic platelet transfusion to maintain platelets > 100 × 10⁹/L"],
+    answer: 0,
+    rationale: "Short-term prophylactic antibiotics (IV ceftriaxone 1 g daily, particularly in advanced cirrhosis or quinolone-resistant settings) prevent bacterial translocation/SBP, decrease early variceal rebleeding, and improve survival." },
+
+  // General Medicine
+  { id: "gen-1", discipline: "General Medicine", science: "Epidemiology & Population Health", tier: 1,
+    stem: "In a randomised controlled trial of a novel anticoagulant for stroke prevention, the 2-year stroke incidence was 4.0% in the placebo group and 2.5% in the treatment group. What is the Number Needed to Treat (NNT) for 2 years to prevent one stroke?",
+    options: ["67", "15", "38", "150"],
+    answer: 0,
+    rationale: "Absolute Risk Reduction (ARR) = 4.0% − 2.5% = 1.5% (0.015). NNT = 1 / ARR = 1 / 0.015 = 66.7, rounded up to 67 patients." },
+  { id: "gen-2", discipline: "General Medicine", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 52-year-old man presents with acute confusion, ophthalmoplegia, and gait ataxia following a prolonged period of alcohol misuse and poor oral intake. Before administering intravenous dextrose to treat a borderline blood glucose of 3.6 mmol/L, what must be administered immediately?",
+    options: ["High-dose intravenous thiamine (300 mg IV)", "Oral pyridoxine 50 mg", "Intravenous 3% hypertonic saline", "Intramuscular haloperidol 2.5 mg"],
+    answer: 0,
+    rationale: "Wernicke encephalopathy (triad of encephalopathy, oculomotor dysfunction, ataxia) requires immediate IV thiamine prior to or concurrent with glucose administration to prevent precipitating acute thiamine depletion and irreversible Korsakoff psychosis." },
+  { id: "gen-3", discipline: "General Medicine", science: "Epidemiology & Population Health", tier: 3,
+    stem: "A diagnostic assay for pulmonary embolism has a sensitivity of 90% and a specificity of 80%. What is the positive likelihood ratio (LR+) of this test?",
+    options: ["4.5", "0.125", "1.125", "9.0"],
+    answer: 0,
+    rationale: "LR+ = Sensitivity / (1 − Specificity) = 0.90 / (1 − 0.80) = 0.90 / 0.20 = 4.5. (LR− = (1 − 0.90) / 0.80 = 0.125)." },
+
+  // Genetic and Metabolic Medicine
+  { id: "gene-1", discipline: "Genetic and Metabolic Medicine", science: "Pathology & Pathophysiology", tier: 1,
+    stem: "A 46-year-old man presents with bronze skin hyperpigmentation, newly diagnosed diabetes mellitus, and elevated ferritin (1,450 µg/L) with transferrin saturation 82%. Which genetic mutation and inheritance pattern underlie hereditary haemochromatosis?",
+    options: ["Homozygous HFE C282Y mutation; autosomal recessive with incomplete penetrance", "Heterozygous HFE H63D mutation; autosomal dominant", "ATP7B mutation; autosomal recessive", "SERPINA1 PiZZ mutation; codominant"],
+    answer: 0,
+    rationale: "Type 1 hereditary haemochromatosis is caused predominantly by homozygous C282Y mutations in the HFE gene, inherited in an autosomal recessive manner with incomplete clinical penetrance." },
+  { id: "gene-2", discipline: "Genetic and Metabolic Medicine", science: "Anatomy & Physiology", tier: 2,
+    stem: "A 22-year-old man experiences severe myalgia, muscle cramping, and dark reddish-brown urine within 10 minutes of starting vigorous anaerobic sprinting, followed by a sudden improvement in exercise tolerance ('second-wind' phenomenon) after resting briefly. Which enzyme is deficient?",
+    options: ["Muscle glycogen phosphorylase (McArdle disease / GSD Type V)", "Carnitine palmitoyltransferase II (CPT2)", "Acid alpha-glucosidase (Pompe disease)", "Ornithine transcarbamylase (OTC)"],
+    answer: 0,
+    rationale: "McArdle disease (PYGM mutation) impairs skeletal muscle glycogenolysis during early high-intensity exercise. The 'second-wind' phenomenon occurs as increased muscle blood flow delivers free fatty acids and glucose for oxidative phosphorylation." },
+  { id: "gene-3", discipline: "Genetic and Metabolic Medicine", science: "Clinical Reasoning & Diagnostics", tier: 3,
+    stem: "A 19-year-old woman presents with acute agitation, vomiting, and obtundation 48 hours after starting sodium valproate. Arterial ammonia is 290 µmol/L with respiratory alkalosis and normal liver transaminases. Family history reveals an unexplained neonatal death in a maternal uncle. Which metabolic disorder has been unmasked?",
+    options: ["Ornithine transcarbamylase (OTC) deficiency (X-linked urea cycle disorder)", "Acute intermittent porphyria", "Wilson disease", "Medium-chain acyl-CoA dehydrogenase (MCAD) deficiency"],
+    answer: 0,
+    rationale: "OTC deficiency is the most common urea cycle disorder and is X-linked; heterozygous females can present in adulthood with hyperammonaemic encephalopathy triggered by catabolic stress, high protein load, or valproate (which inhibits carbamoyl phosphate synthetase I)." },
+
+  // Geriatric Medicine
+  { id: "geri-1", discipline: "Geriatric Medicine", science: "Pathology & Pathophysiology", tier: 1,
+    stem: "An 82-year-old woman with Alzheimer dementia develops fluctuating inattention, disorganised thinking, and visual hallucinations over 24 hours. Which bedside assessment tool best distinguishes acute delirium from baseline dementia?",
+    options: ["Confusion Assessment Method (CAM) focusing on acute onset, fluctuating course, and inattention", "Mini-Mental State Examination (MMSE) total score alone", "Geriatric Depression Scale (GDS)", "Clock Drawing Test"],
+    answer: 0,
+    rationale: "The CAM algorithm requires (1) acute onset and fluctuating course AND (2) inattention, plus either (3) disorganised thinking or (4) altered level of consciousness, reliably separating delirium from stable dementia." },
+  { id: "geri-2", discipline: "Geriatric Medicine", science: "Pharmacology & Therapeutics", tier: 2,
+    stem: "An 85-year-old residential care resident has asymptomatic bacteriuria (E. coli >10⁸ CFU/L on routine dipstick/MSU) with no dysuria, fever, delirium, or haemodynamic instability. What is the appropriate management?",
+    options: ["Do not prescribe antibiotics; asymptomatic bacteriuria should not be treated in older adults", "Prescribe a 3-day course of trimethoprim to prevent urosepsis", "Prescribe cephalexin for 7 days and repeat MSU", "Initiate lifelong low-dose nitrofurantoin prophylaxis"],
+    answer: 0,
+    rationale: "RACP and Choosing Wisely guidelines strongly advise against screening for or treating asymptomatic bacteriuria in older adults, as antibiotics do not reduce mortality or symptomatic UTI and increase C. difficile and antimicrobial resistance." },
+  { id: "geri-3", discipline: "Geriatric Medicine", science: "Clinical Reasoning & Diagnostics", tier: 3,
+    stem: "A 79-year-old man presents with progressive cognitive decline, recurrent falls, fluctuating alertness, and well-formed visual hallucinations of small animals. Initiation of low-dose risperidone for agitation triggers severe rigidity, bradykinesia, and autonomic instability. What is the underlying diagnosis?",
+    options: ["Dementia with Lewy bodies (DLB) with severe neuroleptic sensitivity", "Frontotemporal dementia (behavioural variant)", "Normal pressure hydrocephalus", "Vascular dementia"],
+    answer: 0,
+    rationale: "DLB is characterised by fluctuating cognition, recurrent visual hallucinations, REM sleep behaviour disorder, parkinsonism, and life-threatening hypersensitivity to D2-blocking antipsychotics." },
+
+  // Haematology
+  { id: "haem-1", discipline: "Haematology", science: "Pathology & Pathophysiology", tier: 1,
+    stem: "A 64-year-old woman presents with fatigue, glossitis, and paraesthesiae in her feet. FBC shows Hb 82 g/L, MCV 124 fL, WBC 3.4 × 10⁹/L, platelets 118 × 10⁹/L, and hypersegmented neutrophils on blood film. Serum B12 is markedly low. What is the cause of her pancytopenia?",
+    options: ["Ineffective erythropoiesis and intramedullary apoptosis due to impaired DNA synthesis", "Autoimmune peripheral destruction of mature erythrocytes and platelets", "Bone marrow infiltration by clonal plasma cells", "Acquired GPI-anchor deficiency causing complement-mediated lysis"],
+    answer: 0,
+    rationale: "Vitamin B12 deficiency impairs thymidylate and DNA synthesis, causing nuclear-cytoplasmic asynchrony, megaloblastic maturation arrest, and intramedullary destruction of precursors across all three lineages." },
+  { id: "haem-2", discipline: "Haematology", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 38-year-old woman presents with confusion, fever, petechiae, Hb 74 g/L, platelets 14 × 10⁹/L, creatinine 165 µmol/L, LDH 1,420 U/L, undetectable haptoglobin, normal PT/aPTT, and numerous schistocytes on blood film. What is the immediate life-saving treatment?",
+    options: ["Urgent plasma exchange (plasmapheresis) and high-dose corticosteroids", "Immediate platelet transfusion to >50 × 10⁹/L", "Intravenous unfractionated heparin infusion", "Eculizumab monotherapy after meningococcal vaccination"],
+    answer: 0,
+    rationale: "Microangiopathic haemolytic anaemia + severe thrombocytopenia + neurological/renal dysfunction with normal coagulation profile indicates Thrombotic Thrombocytopenic Purpura (TTP, ADAMTS13 <10%). Urgent plasma exchange is life-saving; platelet transfusion is contraindicated unless life-threatening haemorrhage occurs." },
+  { id: "haem-3", discipline: "Haematology", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "Six days after commencing unfractionated heparin post-orthopaedic surgery, a 67-year-old man's platelet count drops from 260 × 10⁹/L to 78 × 10⁹/L, and he develops a new right femoral DVT (4Ts score = 7). What is the most appropriate immediate management?",
+    options: ["Cease all heparin (including flushes) and start a non-heparin anticoagulant (argatroban, bivalirudin, or fondaparinux)", "Switch from unfractionated heparin to low-molecular-weight heparin (enoxaparin)", "Cease heparin and initiate warfarin 10 mg loading dose immediately", "Transfuse 2 units of pooled platelets and observe"],
+    answer: 0,
+    rationale: "High-probability Heparin-Induced Thrombocytopenia (HIT) requires immediate cessation of all heparin forms (LMWH cross-reacts) and initiation of a non-heparin anticoagulant. Warfarin is contraindicated during acute thrombocytopenia due to protein C depletion and venous limb gangrene." },
+
+  // Immunology and Allergy
+  { id: "imm-1", discipline: "Immunology and Allergy", science: "Pharmacology & Therapeutics", tier: 1,
+    stem: "A 24-year-old man develops generalised urticaria, wheeze, stridor, and hypotension (BP 78/45 mmHg) 5 minutes after a bee sting. What is the first-line route, dose, and site of adrenaline administration?",
+    options: ["Intramuscular adrenaline 0.5 mg (0.5 mL of 1:1,000) into the anterolateral mid-thigh", "Subcutaneous adrenaline 0.3 mg into the deltoid", "Intravenous bolus adrenaline 1 mg (1 mL of 1:1,000)", "Nebulised adrenaline 5 mg with IV hydrocortisone 200 mg first"],
+    answer: 0,
+    rationale: "ASCIA anaphylaxis guidelines mandate immediate IM adrenaline 0.01 mg/kg up to 0.5 mg (1:1,000) into the anterolateral thigh (vastus lateralis), which achieves faster peak plasma levels than subcutaneous or deltoid injection." },
+  { id: "imm-2", discipline: "Immunology and Allergy", science: "Pathology & Pathophysiology", tier: 2,
+    stem: "A 31-year-old woman with systemic lupus erythematosus presents with malar rash, arthritis, pleuritis, and active lupus nephritis. Which serological profile best correlates with active renal disease?",
+    options: ["High-titre anti-dsDNA antibodies with markedly reduced C3 and C4 complement levels", "Positive anti-histone antibodies with normal complement levels", "Isolated anti-centromere antibodies", "Positive anti-mitochondrial antibodies (AMA)"],
+    answer: 0,
+    rationale: "Anti-dsDNA titres and consumption of classical pathway complement components (low C3 and C4) correlate closely with SLE disease activity and immune-complex glomerulonephritis." },
+  { id: "imm-3", discipline: "Immunology and Allergy", science: "Clinical Reasoning & Diagnostics", tier: 3,
+    stem: "A 28-year-old man presents with recurrent episodes of non-pitting facial and laryngeal swelling without urticaria or pruritus, unresponsive to antihistamines, corticosteroids, and adrenaline. Labs show normal C3, low C4, and markedly reduced C1-esterase inhibitor functional activity. What is the targeted acute therapy for laryngeal attacks?",
+    options: ["Plasma-derived C1-esterase inhibitor concentrate or icatibant (bradykinin B2 receptor antagonist)", "Omalizumab subcutaneous injection", "High-dose intravenous methylprednisolone", "Fresh frozen plasma plus cetirizine 40 mg"],
+    answer: 0,
+    rationale: "Hereditary angioedema (HAE) is bradykinin-mediated (not histamine-mediated). Acute attacks require C1-INH concentrate or icatibant (bradykinin B2 receptor antagonist)." },
+
+  // Infectious Diseases
+  { id: "id-1", discipline: "Infectious Diseases", science: "Pharmacology & Therapeutics", tier: 1,
+    stem: "A 52-year-old man with prosthetic aortic valve endocarditis has blood cultures growing methicillin-susceptible Staphylococcus aureus (MSSA). He has no drug allergies. According to Australian Therapeutic Guidelines, what is the definitive intravenous backbone therapy?",
+    options: ["Intravenous flucloxacillin (plus rifampicin and gentamicin in prosthetic valve endocarditis)", "Intravenous vancomycin monotherapy", "Oral linezolid 600 mg BD", "Intravenous ceftriaxone 2 g daily"],
+    answer: 0,
+    rationale: "Anti-staphylococcal penicillins (flucloxacillin) have superior bactericidal activity and lower mortality than vancomycin for MSSA bacteraemia/endocarditis." },
+  { id: "id-2", discipline: "Infectious Diseases", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 34-year-old man newly diagnosed with HIV (CD4 count 38 cells/µL) is started on antiretroviral therapy (ART) and 2 weeks later develops high fever, worsening cervical lymphadenitis, and new pulmonary infiltrates. Sputum and blood cultures are negative, and HIV viral load has fallen by 2.5 log10. What explains this deterioration?",
+    options: ["Immune Reconstitution Inflammatory Syndrome (IRIS)", "Primary antiretroviral treatment failure", "Steven-Johnson syndrome from tenofovir", "Acute HIV seroconversion illness"],
+    answer: 0,
+    rationale: "IRIS occurs weeks after initiating ART in severely immunocompromised patients (low baseline CD4) as recovering cellular immunity mounts an exaggerated inflammatory response against subclinical opportunistic antigens (e.g., MAC, TB, Cryptococcus)." },
+  { id: "id-3", discipline: "Infectious Diseases", science: "Pathology & Pathophysiology", tier: 3,
+    stem: "A 45-year-old man with untreated HIV (CD4 42 cells/µL) presents with severe headache and neck stiffness. CSF opening pressure is 34 cmH₂O, WBC 25/µL (lymphocytic), protein 1.1 g/L, glucose 1.4 mmol/L, and CSF cryptococcal antigen is positive. Alongside IV liposomal amphotericin B and flucytosine, what is critical to reduce early mortality?",
+    options: ["Daily therapeutic lumbar punctures to reduce CSF opening pressure < 20 cmH₂O and deferring ART for 4–6 weeks", "Immediate initiation of ART within 24 hours", "High-dose intravenous dexamethasone 10 mg QID", "Switching to oral fluconazole 200 mg monotherapy"],
+    answer: 0,
+    rationale: "In cryptococcal meningitis, aggressive mechanical control of raised intracranial pressure via serial therapeutic LPs is vital, and ART initiation is delayed 4–6 weeks to avoid fatal CNS IRIS." },
+
+  // Medical Obstetrics
+  { id: "obs-1", discipline: "Medical Obstetrics", science: "Anatomy & Physiology", tier: 1,
+    stem: "Which physiological change occurs during a normal singleton pregnancy and is crucial when interpreting laboratory results in pregnant medical patients?",
+    options: ["Increased GFR (by ~50%) causing lower serum creatinine, plus mild respiratory alkalosis", "Decreased plasma volume causing physiological haemoconcentration", "Decreased cardiac output by 20% in the second trimester", "Markedly elevated serum TSH throughout the first trimester"],
+    answer: 0,
+    rationale: "Normal pregnancy increases renal blood flow and GFR by ~40–50% (reducing normal serum creatinine to ~35–65 µmol/L; a creatinine of 90 µmol/L indicates renal impairment) and causes progesterone-driven hyperventilation with mild compensated respiratory alkalosis." },
+  { id: "obs-2", discipline: "Medical Obstetrics", science: "Pharmacology & Therapeutics", tier: 2,
+    stem: "A 32-year-old woman at 31 weeks' gestation presents with BP 168/112 mmHg, headache, visual scotomata, proteinuria (PCR 85 mg/mmol), platelets 88 × 10⁹/L, and ALT 145 U/L. Alongside urgent antihypertensive therapy (labetalol/nifedipine) and obstetric delivery planning, which agent is indicated for neuroprotection and seizure prophylaxis?",
+    options: ["Intravenous magnesium sulfate loading dose followed by continuous infusion", "Intravenous phenytoin loading dose", "Oral sodium valproate", "Intravenous diazepam infusion"],
+    answer: 0,
+    rationale: "Magnesium sulfate is the first-line agent to prevent eclamptic seizures in severe pre-eclampsia (Magpie Trial), superior to phenytoin and benzodiazepines." },
+  { id: "obs-3", discipline: "Medical Obstetrics", science: "Clinical Reasoning & Diagnostics", tier: 3,
+    stem: "A 29-year-old woman at 26 weeks' gestation presents with acute pleuritic chest pain and dyspnoea. Wells score is high, lower limb Doppler ultrasound is negative, and her chest X-ray is completely normal. Which imaging modality delivers the lowest fetal radiation dose while reliably diagnosing pulmonary embolism?",
+    options: ["Ventilation-perfusion (V/Q) lung scan (perfusion-only protocol)", "CT pulmonary angiogram (CTPA)", "Conventional invasive pulmonary angiography", "MRI chest without contrast"],
+    answer: 0,
+    rationale: "When CXR is normal and bilateral lower-limb compression Doppler is negative, a perfusion-only V/Q scan is preferred in pregnancy as it exposes maternal breast tissue to substantially lower radiation than CTPA while maintaining very low fetal exposure." },
+
+  // Medical Oncology
+  { id: "onc-1", discipline: "Medical Oncology", science: "Pathology & Pathophysiology", tier: 1,
+    stem: "A 62-year-old man with metastatic lung adenocarcinoma presents with acute-onset mid-thoracic back pain, bilateral lower limb weakness, brisk patellar reflexes, upgoing plantars, and urinary retention. What is the immediate first medical intervention prior to urgent MRI whole spine?",
+    options: ["High-dose dexamethasone (10–16 mg IV stat) and urgent neurosurgical/radiation oncology referral", "Lumbar puncture to exclude leptomeningeal carcinomatosis", "Intravenous zoledronic acid 4 mg", "Epidural analgesia and outpatient MRI next week"],
+    answer: 0,
+    rationale: "Malignant spinal cord compression (MSCC) is an oncological emergency. Immediate high-dose dexamethasone reduces vasogenic cord oedema and preserves neurological function while arranging urgent whole-spine MRI and definitive decompression/radiotherapy." },
+  { id: "onc-2", discipline: "Medical Oncology", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 59-year-old man with Burkitt lymphoma develops acute kidney injury, hyperkalaemia (6.4 mmol/L), hyperphosphataemia (2.6 mmol/L), hyperuricaemia (0.78 mmol/L), and hypocalcaemia (1.72 mmol/L) 24 hours after starting chemotherapy. Which pharmacological agent rapidly converts existing uric acid into water-soluble allantoin?",
+    options: ["Rasburicase (recombinant urate oxidase)", "Allopurinol (xanthine oxidase inhibitor)", "Sodium polystyrene sulfonate", "Intravenous calcium gluconate"],
+    answer: 0,
+    rationale: "Rasburicase directly catabolises existing uric acid to soluble allantoin and is indicated for established or high-risk Tumour Lysis Syndrome (contraindicated in G6PD deficiency). Allopurinol only prevents new uric acid formation." },
+  { id: "onc-3", discipline: "Medical Oncology", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 66-year-old man receiving pembrolizumab (anti-PD-1) for metastatic melanoma presents with 10 watery, blood-streaked stools per day and abdominal cramping (Grade 3 immune-mediated colitis). Infectious stool studies and CMV PCR are negative. What is the appropriate management?",
+    options: ["Hold pembrolizumab and start intravenous methylprednisolone 1–2 mg/kg/day (escalating to infliximab if steroid-refractory at 48–72h)", "Continue pembrolizumab with oral loperamide 4 mg QID", "Initiate oral mesalazine and budesonide only", "Start broad-spectrum meropenem and metronidazole for 14 days"],
+    answer: 0,
+    rationale: "Grade 3–4 immune checkpoint inhibitor colitis requires immediate holding of immunotherapy and high-dose systemic corticosteroids (1–2 mg/kg/day), with early escalation to infliximab or vedolizumab if refractory within 48–72 hours." },
+
+  // Nephrology
+  { id: "neph-1", discipline: "Nephrology", science: "Anatomy & Physiology", tier: 1,
+    stem: "A 48-year-old man presents with anuria and serum creatinine rising from 85 to 410 µmol/L over 48 hours following radical pelvic surgery. Which initial bedside investigation rapidly excludes the most reversible mechanical cause of acute kidney injury?",
+    options: ["Renal tract ultrasound / bedside bladder scan to exclude post-renal obstruction", "Renal biopsy", "24-hour urinary protein excretion", "CT renal angiogram with iodinated contrast"],
+    answer: 0,
+    rationale: "Anuria in a post-pelvic surgery patient strongly suggests bilateral ureteric or bladder outlet obstruction. Renal tract ultrasound non-invasively identifies hydronephrosis and guides urgent decompression." },
+  { id: "neph-2", discipline: "Nephrology", science: "Pathology & Pathophysiology", tier: 2,
+    stem: "A 26-year-old man develops painless macroscopic haematuria 24 hours after the onset of an acute viral upper respiratory tract infection. Serum complement C3 and C4 are normal, and renal biopsy shows mesangial IgA deposition. What distinguishes this condition from post-streptococcal glomerulonephritis?",
+    options: ["Synpharyngitic onset (1–2 days vs 1–3 weeks latent period) and normal serum C3/C4", "Markedly depressed serum C3 with subepithelial 'humps' on electron microscopy", "Linear IgG staining along the glomerular basement membrane", "Pauci-immune crescentic glomerulonephritis with positive c-ANCA"],
+    answer: 0,
+    rationale: "IgA nephropathy characteristically presents with synpharyngitic haematuria (within 1–3 days of mucosal infection) and normal complement levels, whereas post-infectious GN occurs 1–3 weeks later with low C3." },
+  { id: "neph-3", discipline: "Nephrology", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 63-year-old man with Stage 5 CKD presents with severe hyperkalaemia (K+ 7.1 mmol/L) and widened QRS complexes with sine-wave morphology on ECG. What is the immediate first drug to administer intravenously?",
+    options: ["Intravenous calcium gluconate 10% (10 mL over 2–5 minutes) for myocardial membrane stabilisation", "Intravenous insulin 10 units with 50 mL of 50% dextrose", "Nebulised salbutamol 10 mg", "Oral sodium zirconium cyclosilicate 10 g"],
+    answer: 0,
+    rationale: "ECG conduction abnormalities (QRS widening, loss of P waves) mandate immediate IV calcium gluconate to antagonise cardiac membrane excitability within 1–3 minutes, followed by intracellular potassium-shifting agents (insulin/dextrose, salbutamol) and potassium removal." },
+
+  // Neurology
+  { id: "neur-1", discipline: "Neurology", science: "Anatomy & Physiology", tier: 1,
+    stem: "A 68-year-old man presents with acute vertigo, dysphagia, hoarseness, left-sided facial pain/temperature loss, right-sided body pain/temperature loss, and a left Horner syndrome (ptosis, miosis, anhidrosis). Occlusion of which artery produces this syndrome?",
+    options: ["Left vertebral artery / posterior inferior cerebellar artery (lateral medullary / Wallenberg syndrome)", "Right middle cerebral artery M1 segment", "Anterior spinal artery", "Left posterior cerebral artery"],
+    answer: 0,
+    rationale: "Lateral medullary (Wallenberg) syndrome results from vertebral or PICA occlusion affecting the nucleus ambiguus (dysphagia/hoarseness), spinal trigeminal nucleus (ipsilateral facial pain/temp), spinothalamic tract (contralateral body pain/temp), vestibular nuclei, and descending sympathetic fibres (ipsilateral Horner syndrome)." },
+  { id: "neur-2", discipline: "Neurology", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 32-year-old woman presents with subacute ascending symmetrical lower-limb weakness and areflexia 2 weeks after Campylobacter jejuni gastroenteritis. CSF analysis reveals protein 1.45 g/L and white cell count 2 × 10⁶/L (albuminocytologic dissociation). Which bedside parameter best predicts impending need for mechanical ventilation?",
+    options: ["Serial forced vital capacity (FVC < 20 mL/kg) and negative inspiratory force", "Pulse oximetry SpO₂ < 94% on room air", "Lumbar puncture opening pressure", "Serum creatine kinase level"],
+    answer: 0,
+    rationale: "In Guillain-Barré syndrome, hypoxaemia on pulse oximetry is a late sign of neuromuscular respiratory failure. Serial bedside spirometry (FVC < 20 mL/kg or >30% drop) guides timely ICU intubation." },
+  { id: "neur-3", discipline: "Neurology", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 41-year-old man presents in convulsive status epilepticus continuing despite two doses of intravenous midazolam 5 mg given 5 minutes apart. His weight is 80 kg. What is the appropriate second-line intravenous therapy?",
+    options: ["Intravenous levetiracetam 60 mg/kg (max 4,500 mg) or valproate 40 mg/kg over 10 minutes", "Intravenous diazepam 10 mg repeated every 2 minutes", "Oral carbamazepine 400 mg via nasogastric tube", "Intravenous thiamine 100 mg alone"],
+    answer: 0,
+    rationale: "After two adequate doses of benzodiazepines fail to terminate status epilepticus, guidelines recommend immediate weight-based IV loading with levetiracetam (60 mg/kg), sodium valproate (40 mg/kg), or fosphenytoin/phenytoin (ESETT trial)." },
+
+  // Palliative Medicine
+  { id: "pall-1", discipline: "Palliative Medicine", science: "Pharmacology & Therapeutics", tier: 1,
+    stem: "A 72-year-old man with metastatic prostate cancer has well-controlled pain on oral morphine modified-release 30 mg twice daily (total 60 mg/day), but develops severe dysphagia preventing oral intake. Using standard Australasian opioid conversion ratios (oral morphine : subcutaneous morphine = 2:1 to 3:1), what is the appropriate 24-hour subcutaneous morphine dose via syringe driver?",
+    options: ["20–30 mg subcutaneous morphine over 24 hours", "60 mg subcutaneous morphine over 24 hours", "5 mg subcutaneous morphine over 24 hours", "120 mg subcutaneous morphine over 24 hours"],
+    answer: 0,
+    rationale: "Parenteral (SC/IV) morphine is roughly 2 to 3 times more potent than oral morphine due to first-pass hepatic metabolism; therefore 60 mg/day oral morphine converts to 20–30 mg/24h via continuous subcutaneous infusion." },
+  { id: "pall-2", discipline: "Palliative Medicine", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 69-year-old woman with end-stage lung cancer on high-dose hydromorphone and worsening renal impairment (eGFR 22 mL/min/1.73m²) develops multifocal myoclonus, agitation, and painful cutaneous hyperaesthesia. What is the mechanism and best management?",
+    options: ["Neurotoxic opioid metabolite accumulation (H3G); hydrate if appropriate and rotate to fentanyl or methadone at a reduced dose", "Opioid underdosing; double the hydromorphone infusion rate", "Serotonin syndrome; administer cyproheptadine", "Acute spinal cord compression; administer dexamethasone 16 mg"],
+    answer: 0,
+    rationale: "Hydromorphone-3-glucuronide (H3G) and morphine-3-glucuronide (M3G) accumulate in renal failure, causing opioid-induced neurotoxicity (myoclonus, allodynia/hyperalgesia, delirium). Opioid rotation to fentanyl (no active renal metabolites) with a 25–50% dose reduction resolves toxicity." },
+  { id: "pall-3", discipline: "Palliative Medicine", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 64-year-old woman with inoperable peritoneal carcinomatosis from ovarian cancer develops malignant bowel obstruction with colicky abdominal pain and large-volume bilious vomiting. Surgery is inappropriate. Which pharmacological combination is preferred to reduce gastrointestinal secretions and pain without worsening colic?",
+    options: ["Subcutaneous octreotide (or hyoscine butylbromide), dexamethasone, haloperidol, and parenteral analgesia", "High-dose metoclopramide 20 mg QID and senna", "Oral macrogol osmotic laxatives and bisacodyl", "Loperamide 4 mg QID and oral oxycodone"],
+    answer: 0,
+    rationale: "In complete malignant bowel obstruction, prokinetics (metoclopramide) and stimulant laxatives exacerbate colic and risk perforation. Antisecretory agents (octreotide or hyoscine butylbromide), corticosteroids (to reduce peritumoural oedema), and non-prokinetic antiemetics (haloperidol) provide symptom control." },
+
+  // Pharmacology, Toxicology and Addiction Medicine
+  { id: "pharm-1", discipline: "Pharmacology, Toxicology and Addiction Medicine", science: "Pharmacology & Therapeutics", tier: 1,
+    stem: "A 23-year-old woman presents 6 hours after an intentional ingestion of 24 g of immediate-release paracetamol. Her 6-hour serum paracetamol concentration plots well above the treatment line on the Australasian paracetamol nomogram. What is the mechanism of action of intravenous acetylcysteine?",
+    options: ["Replenishes hepatic glutathione stores to detoxify the reactive metabolite NAPQI", "Competitively inhibits hepatic alcohol dehydrogenase", "Chelates paracetamol in the gastrointestinal lumen", "Antagonises hepatic NMDA receptors"],
+    answer: 0,
+    rationale: "In paracetamol overdose, saturation of glucuronidation/sulfation shunts metabolism via CYP2E1 to toxic N-acetyl-p-benzoquinone imine (NAPQI). Acetylcysteine supplies cysteine to restore glutathione and conjugate NAPQI." },
+  { id: "pharm-2", discipline: "Pharmacology, Toxicology and Addiction Medicine", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 35-year-old man presents after an intentional tricyclic antidepressant (amitriptyline) overdose with drowsiness, sinus tachycardia (138 bpm), BP 88/50 mmHg, and an ECG showing a QRS duration of 148 ms and a prominent R wave (>3 mm) in lead aVR. What is the immediate specific antidote?",
+    options: ["Intravenous sodium bicarbonate 8.4% (1–2 mmol/kg bolus) targeting serum pH 7.50–7.55 and QRS narrowing", "Intravenous amiodarone 300 mg bolus", "Intravenous flumazenil 0.5 mg", "Intravenous physostigmine 2 mg"],
+    answer: 0,
+    rationale: "TCA cardiotoxicity results from fast cardiac sodium-channel blockade (QRS > 100 ms predicts seizures; QRS > 160 ms predicts ventricular arrhythmias). IV sodium bicarbonate provides both sodium loading and serum alkalinisation to dissociate TCA from sodium channels. Class Ia/Ic/III antiarrhythmics are contraindicated." },
+  { id: "pharm-3", discipline: "Pharmacology, Toxicology and Addiction Medicine", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 56-year-old man with bipolar disorder on chronic lithium carbonate develops gastroenteritis with dehydration and is prescribed ibuprofen for back pain. He presents with coarse tremor, ataxia, dysarthria, and a serum lithium level of 2.6 mmol/L (eGFR 28 mL/min/1.73m²). Why did lithium toxicity occur?",
+    options: ["Volume depletion and NSAID-induced prostaglandin inhibition increase proximal tubular sodium and lithium reabsorption", "Ibuprofen induces CYP3A4 metabolism of lithium", "Lithium displaces ibuprofen from albumin binding sites", "NSAIDs accelerate distal tubular potassium-lithium exchange"],
+    answer: 0,
+    rationale: "Lithium is handled identically to sodium in the proximal convoluted tubule (~80% reabsorbed). Dehydration, diuretics, ACE inhibitors, and NSAIDs (reducing renal blood flow) markedly increase proximal lithium reabsorption and precipitate toxicity." },
+
+  // Respiratory and Sleep Medicine
+  { id: "resp-1", discipline: "Respiratory and Sleep Medicine", science: "Anatomy & Physiology", tier: 1,
+    stem: "A 65-year-old smoker undergoes pulmonary function testing showing FEV₁/FVC ratio 0.54, FEV₁ 48% predicted (no bronchodilator reversibility), total lung capacity (TLC) 128% predicted, residual volume (RV) 165% predicted, and DLCO 44% predicted. What is the physiological interpretation?",
+    options: ["Obstructive ventilatory defect with gas trapping, hyperinflation, and emphysematous loss of alveolar-capillary surface area", "Restrictive parenchymal lung disease due to idiopathic pulmonary fibrosis", "Extrapulmonary restriction due to neuromuscular weakness", "Asthma with preserved alveolar capillary membrane"],
+    answer: 0,
+    rationale: "FEV₁/FVC < 0.70 defines airflow obstruction; elevated RV and TLC indicate gas trapping and hyperinflation; reduced DLCO distinguishes emphysema (alveolar destruction) from chronic bronchitis or asthma." },
+  { id: "resp-2", discipline: "Respiratory and Sleep Medicine", science: "Clinical Reasoning & Diagnostics", tier: 2,
+    stem: "A 62-year-old man presents with a unilateral right pleural effusion. Thoracentesis reveals pleural protein 46 g/L (serum protein 68 g/L), pleural LDH 310 U/L (serum LDH 240 U/L, upper limit of normal 220 U/L), pleural pH 7.14, and pleural glucose 1.8 mmol/L. How is this effusion classified and managed?",
+    options: ["Complicated parapneumonic effusion / empyema (exudate with pH < 7.20) requiring intercostal catheter drainage and IV antibiotics", "Transudative effusion secondary to heart failure; treat with IV furosemide", "Uncomplicated parapneumonic effusion; treat with oral antibiotics without drainage", "Chylothorax; manage with medium-chain triglyceride diet alone"],
+    answer: 0,
+    rationale: "Light's criteria confirm an exudate (protein ratio 0.68 > 0.5; LDH ratio 1.29 > 0.6; pleural LDH > 2/3 ULN). Pleural fluid pH < 7.20 and low glucose define a complicated parapneumonic effusion requiring urgent tube thoracostomy drainage." },
+  { id: "resp-3", discipline: "Respiratory and Sleep Medicine", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 70-year-old man with severe COPD is admitted with an acute infective exacerbation. On room air, ABG shows pH 7.26, PaCO₂ 68 mmHg, PaO₂ 51 mmHg, and HCO₃⁻ 30 mmol/L. After 1 hour of controlled oxygen (target SpO₂ 88–92%), nebulised bronchodilators, and oral prednisolone, repeat ABG shows pH 7.24 and PaCO₂ 72 mmHg. What is the next step?",
+    options: ["Commence bilevel non-invasive ventilation (BiPAP)", "Increase FiO₂ via non-rebreather mask to achieve SpO₂ 99%", "Administer intravenous sodium bicarbonate infusion", "Discharge with home oxygen concentrator"],
+    answer: 0,
+    rationale: "Persistent acute hypercapnic respiratory acidosis (pH < 7.35 and PaCO₂ > 45 mmHg) despite optimal initial medical therapy and controlled oxygen (88–92%) is a Class I indication for BiPAP, which reduces intubation and mortality." },
+
+  // Rheumatology
+  { id: "rheu-1", discipline: "Rheumatology", science: "Clinical Reasoning & Diagnostics", tier: 1,
+    stem: "A 58-year-old man presents with an acutely hot, swollen, erythematous first metatarsophalangeal joint. Synovial fluid aspiration under polarised light microscopy demonstrates needle-shaped, strongly negatively birefringent intracellular crystals. What is the diagnosis?",
+    options: ["Acute gout (monosodium urate crystals)", "Pseudogout / CPPD (calcium pyrophosphate dihydrate crystals)", "Septic arthritis", "Reactive arthritis"],
+    answer: 0,
+    rationale: "Monosodium urate (gout) crystals are needle-shaped and negatively birefringent (yellow when parallel to the slow axis of the compensator), whereas CPPD crystals are rhomboid and weakly positively birefringent." },
+  { id: "rheu-2", discipline: "Rheumatology", science: "Pathology & Pathophysiology", tier: 2,
+    stem: "A 73-year-old woman with a 4-week history of bilateral shoulder and pelvic girdle stiffness presents with new temporal headache, jaw claudication, and transient monocular visual loss (amaurosis fugax). ESR is 96 mm/h. What is the immediate management?",
+    options: ["Start high-dose intravenous methylprednisolone (500–1,000 mg daily for 3 days) immediately, followed by temporal artery biopsy within 1–2 weeks", "Withhold all corticosteroids until temporal artery biopsy histology is confirmed", "Initiate low-dose prednisolone 15 mg daily as for uncomplicated PMR", "Start methotrexate monotherapy and review in 4 weeks"],
+    answer: 0,
+    rationale: "Giant cell arteritis (GCA) with visual symptoms threatens permanent bilateral blindness. High-dose IV methylprednisolone must be given immediately; biopsy remains diagnostic for up to 2 weeks after steroid initiation." },
+  { id: "rheu-3", discipline: "Rheumatology", science: "Pharmacology & Therapeutics", tier: 3,
+    stem: "A 49-year-old woman with newly diagnosed seropositive rheumatoid arthritis is commenced on oral methotrexate 15 mg once weekly and folic acid 5 mg weekly. Which baseline screening and ongoing monitoring are mandatory prior to and during methotrexate therapy?",
+    options: ["Baseline FBC, LFTs, creatinine, CXR, HBV/HCV/HIV serology, strict contraception counselling, and regular FBC/LFT/renal monitoring", "Baseline serum uric acid and 24-hour urinary calcium only", "Daily dosing of methotrexate 15 mg for the first 14 days", "Avoidance of folic acid supplementation as it abolishes methotrexate efficacy"],
+    answer: 0,
+    rationale: "Methotrexate is a teratogenic, hepatotoxic, and myelosuppressive DMARD dosed strictly ONCE WEEKLY with folic acid supplementation to reduce mucositis/hepatotoxicity, requiring baseline viral hepatitis screening, CXR, FBC, LFTs, and renal function." }
+];
+
+// State Management
+let questions = [];
+let progress = {};
+let studyMode = "due";
+let queue = [];
+let currentIndex = 0;
+let answeredCurrent = false;
+
+function loadState() {
+  const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+  questions = [...DEFAULT_QUESTIONS, ...savedCustom];
+  progress = JSON.parse(localStorage.getItem("racp_srs_progress") || "{}");
+}
+
+function saveState() {
+  localStorage.setItem("racp_srs_progress", JSON.stringify(progress));
+}
+
+function getDisciplineStats(disc) {
+  const discQs = questions.filter(q => q.discipline === disc);
+  let attempts = 0, correct = 0, mastered = 0;
+  discQs.forEach(q => {
+    const p = progress[q.id];
+    if (p) {
+      attempts += p.attempts || 0;
+      correct += p.correct || 0;
+      if ((p.reps || 0) >= 2 && (p.interval || 0) >= 6) mastered++;
+    }
+  });
+  const acc = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+  let unlockedTier = 1;
+  if (correct >= 1 && acc >= 60) unlockedTier = 2;
+  if (correct >= 2 && acc >= 75) unlockedTier = 3;
+  return { total: discQs.length, attempts, correct, mastered, acc, unlockedTier };
+}
+
+function populateDropdowns() {
+  const filterDisc = document.getElementById("filter-discipline");
+  const newDisc = document.getElementById("new-disc");
+  DISCIPLINES.forEach(d => {
+    const opt1 = document.createElement("option");
+    opt1.value = d;
+    opt1.textContent = d;
+    filterDisc.appendChild(opt1);
+
+    const opt2 = document.createElement("option");
+    opt2.value = d;
+    opt2.textContent = d;
+    newDisc.appendChild(opt2);
+  });
+}
+
+function buildQueue() {
+  const discFilter = document.getElementById("filter-discipline").value;
+  const sciFilter = document.getElementById("filter-science").value;
+  const tierFilter = document.getElementById("filter-tier").value;
+  const sortBy = document.getElementById("sort-by").value;
+  const now = Date.now();
+
+  let filtered = questions.filter(q => {
+    if (discFilter !== "ALL" && q.discipline !== discFilter) return false;
+    if (sciFilter !== "ALL" && q.science !== sciFilter) return false;
+
+    const dStats = getDisciplineStats(q.discipline);
+    if (tierFilter === "ADAPTIVE") {
+      if (q.tier > dStats.unlockedTier) return false;
+    } else if (tierFilter !== "ALL") {
+      if (q.tier !== parseInt(tierFilter, 10)) return false;
+    }
+
+    const p = progress[q.id];
+    if (studyMode === "due") {
+      return !p || (p.due || 0) <= now;
+    } else if (studyMode === "incorrect") {
+      return p && p.attempts > 0 && (p.correct / p.attempts < 0.7 || p.ease < 2.3);
+    }
+    return true;
+  });
+
+  if (filtered.length === 0 && tierFilter === "ADAPTIVE" && studyMode === "due") {
+    filtered = questions.filter(q => {
+      if (discFilter !== "ALL" && q.discipline !== discFilter) return false;
+      if (sciFilter !== "ALL" && q.science !== sciFilter) return false;
+      const p = progress[q.id];
+      return !p || (p.due || 0) <= now;
+    });
+  }
+
+  filtered.sort((a, b) => {
+    const pa = progress[a.id] || { due: 0 };
+    const pb = progress[b.id] || { due: 0 };
+    if (sortBy === "discipline_asc") return a.discipline.localeCompare(b.discipline) || a.tier - b.tier;
+    if (sortBy === "discipline_desc") return b.discipline.localeCompare(a.discipline) || a.tier - b.tier;
+    if (sortBy === "science_asc") return a.science.localeCompare(b.science) || a.discipline.localeCompare(b.discipline);
+    if (sortBy === "difficulty_asc") return a.tier - b.tier || a.discipline.localeCompare(b.discipline);
+    if (sortBy === "difficulty_desc") return b.tier - a.tier || a.discipline.localeCompare(b.discipline);
+    if (sortBy === "due_first") return (pa.due || 0) - (pb.due || 0);
+    const aDue = (pa.due || 0) <= now ? 0 : 1;
+    const bDue = (pb.due || 0) <= now ? 0 : 1;
+    return aDue - bDue || a.tier - b.tier || (pa.due || 0) - (pb.due || 0);
+  });
+
+  queue = filtered;
+  currentIndex = 0;
+  answeredCurrent = false;
+}
+
+function resetQueueAndRender() {
+  buildQueue();
+  updateStats();
+  renderOverview();
+  renderCurrentQuestion();
+}
+
+function setStudyMode(mode) {
+  studyMode = mode;
+  document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+  document.getElementById("pill-" + mode).classList.add("active");
+  resetQueueAndRender();
+}
+
+function updateStats() {
+  const now = Date.now();
+  let dueCount = 0, totalAttempts = 0, totalCorrect = 0, masteredCount = 0;
+  questions.forEach(q => {
+    const p = progress[q.id];
+    if (!p || (p.due || 0) <= now) dueCount++;
+    if (p) {
+      totalAttempts += p.attempts || 0;
+      totalCorrect += p.correct || 0;
+      if ((p.reps || 0) >= 2 && (p.interval || 0) >= 6) masteredCount++;
+    }
+  });
+  document.getElementById("stat-due").textContent = dueCount;
+  document.getElementById("stat-completed").textContent = totalAttempts;
+  document.getElementById("stat-accuracy").textContent = totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) + "%" : "0%";
+  document.getElementById("stat-mastered").textContent = `${masteredCount} / ${questions.length}`;
+}
+
+function toggleOverview() {
+  document.getElementById("discipline-overview").classList.toggle("open");
+}
+
+function renderOverview() {
+  const box = document.getElementById("discipline-overview");
+  box.innerHTML = DISCIPLINES.map(d => {
+    const st = getDisciplineStats(d);
+    const pct = st.total ? Math.round((st.mastered / st.total) * 100) : 0;
+    return `
+      <div class="disc-tile" onclick="selectDisciplineFromTile('${d.replace(/'/g, "\\'")}')">
+        <div class="disc-tile-top">
+          <span>${d}</span>
+          <span>Tier ${st.unlockedTier}/3</span>
+        </div>
+        <div class="disc-tile-sub">Accuracy: ${st.acc}% &bull; Mastered: ${st.mastered}/${st.total}</div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+}
+
+function selectDisciplineFromTile(disc) {
+  document.getElementById("filter-discipline").value = disc;
+  resetQueueAndRender();
+}
+
+function renderCurrentQuestion() {
+  const container = document.getElementById("question-container");
+  if (queue.length === 0) {
+    container.innerHTML = `
+      <div style="text-align:center;padding:32px 12px;">
+        <h3>&#127881; All caught up in this view!</h3>
+        <p style="color:var(--muted);max-width:480px;margin:8px auto 18px;">
+          No questions are currently due under your active filters. Switch to <strong>All Matching Questions</strong> to keep climbing difficulty tiers or reset filters.
+        </p>
+        <button class="btn btn-pink" onclick="setStudyMode('all')">Practice All Matching Questions</button>
+      </div>
+    `;
+    return;
+  }
+
+  const q = queue[currentIndex];
+  const p = progress[q.id];
+  const recallEnabled = document.getElementById("toggle-recall").checked;
+  const srsBadge = p
+    ? `Interval: ${p.interval}d &bull; Reps: ${p.reps}`
+    : "New Card";
+
+  const tierLabels = { 1: "Tier 1: Core", 2: "Tier 2: Synthesis", 3: "Tier 3: DWE Complex" };
+
+  container.innerHTML = `
+    <div class="q-meta">
+      <span class="tag tag-disc">${q.discipline}</span>
+      <span class="tag tag-sci">${q.science}</span>
+      <span class="tag tag-tier${q.tier}">${tierLabels[q.tier]}</span>
+      <span class="tag tag-srs">Card ${currentIndex + 1} of ${queue.length} &bull; ${srsBadge}</span>
+    </div>
+
+    <div class="q-stem">${q.stem}</div>
+
+    ${recallEnabled ? `
+      <div class="recall-box" id="recall-section">
+        <label for="recall-input">&#129504; Active Recall Step: Formulate your working diagnosis, discriminating investigation, or management plan before viewing options:</label>
+        <textarea id="recall-input" placeholder="Type your clinical reasoning here first..."></textarea>
+        <button class="btn btn-blue" id="reveal-options-btn" onclick="revealOptions()">Reveal MCQ Options</button>
+      </div>
+    ` : ""}
+
+    <div class="options-list" id="options-list" style="display:${recallEnabled ? "none" : "flex"};">
+      ${q.options.map((opt, idx) => `
+        <button class="option-btn" id="opt-${idx}" onclick="selectOption(${idx})">
+          <span class="opt-letter">${String.fromCharCode(65 + idx)}</span>
+          <span>${opt}</span>
+        </button>
+      `).join("")}
+    </div>
+
+    <div class="rationale-box" id="rationale-box">
+      <div id="recall-recap-slot"></div>
+      <div class="rationale-text">
+        <strong>RACP Knowledge Guide Rationale:</strong><br>${q.rationale}
+      </div>
+      <div class="srs-bar">
+        <div>
+          <strong>Spaced Repetition Rating:</strong>
+          <div style="font-size:0.8rem;color:var(--muted);">Schedule next review interval (SM-2)</div>
+        </div>
+        <div class="srs-buttons">
+          <button class="srs-btn srs-again" onclick="rateSRS(1)">Again (&lt;1d)</button>
+          <button class="srs-btn srs-hard" onclick="rateSRS(3)">Hard (1d)</button>
+          <button class="srs-btn srs-good" onclick="rateSRS(4)">Good (3–6d)</button>
+          <button class="srs-btn srs-easy" onclick="rateSRS(5)">Easy (7d+)</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function revealOptions() {
+  const list = document.getElementById("options-list");
+  const btn = document.getElementById("reveal-options-btn");
+  if (list) list.style.display = "flex";
+  if (btn) btn.style.display = "none";
+}
+
+function selectOption(chosenIdx) {
+  if (answeredCurrent) return;
+  answeredCurrent = true;
+  const q = queue[currentIndex];
+  const isCorrect = chosenIdx === q.answer;
+
+  q.options.forEach((_, idx) => {
+    const btn = document.getElementById("opt-" + idx);
+    btn.disabled = true;
+    if (idx === q.answer) btn.classList.add("correct");
+    else if (idx === chosenIdx) btn.classList.add("wrong");
+  });
+
+  const recallInput = document.getElementById("recall-input");
+  const userNote = recallInput ? recallInput.value.trim() : "";
+  if (userNote) {
+    document.getElementById("recall-recap-slot").innerHTML = `
+      <div class="user-note-recap"><strong>Your Active Recall Note:</strong> ${userNote.replace(/</g, "&lt;")}</div>
+    `;
+  }
+
+  const prev = progress[q.id] || { reps: 0, interval: 0, ease: 2.5, due: 0, attempts: 0, correct: 0 };
+  progress[q.id] = {
+    ...prev,
+    attempts: (prev.attempts || 0) + 1,
+    correct: (prev.correct || 0) + (isCorrect ? 1 : 0),
+    lastUserOption: chosenIdx,
+    lastNote: userNote,
+    lastAnsweredAt: new Date().toISOString()
+  };
+  saveState();
+  updateStats();
+  renderOverview();
+
+  document.getElementById("rationale-box").classList.add("visible");
+}
+
+function rateSRS(quality) {
+  const q = queue[currentIndex];
+  const p = progress[q.id] || { reps: 0, interval: 0, ease: 2.5, due: 0, attempts: 1, correct: 0 };
+
+  let reps = p.reps || 0;
+  let interval = p.interval || 0;
+  let ease = p.ease || 2.5;
+
+  if (quality < 3) {
+    reps = 0;
+    interval = 1;
+  } else {
+    if (reps === 0) interval = 1;
+    else if (reps === 1) interval = 6;
+    else interval = Math.round(interval * ease);
+    reps += 1;
+  }
+  ease = Math.max(1.3, ease + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const due = quality === 1 ? Date.now() + 10 * 60 * 1000 : Date.now() + interval * dayMs;
+
+  progress[q.id] = { ...p, reps, interval, ease: Number(ease.toFixed(2)), due };
+  saveState();
+  updateStats();
+  renderOverview();
+
+  if (currentIndex + 1 < queue.length) {
+    currentIndex++;
+    answeredCurrent = false;
+    renderCurrentQuestion();
+  } else {
+    resetQueueAndRender();
+  }
+}
+
+function openModal() {
+  document.getElementById("add-modal").classList.add("open");
+}
+function closeModal() {
+  document.getElementById("add-modal").classList.remove("open");
+}
+
+function saveCustomMCQ() {
+  const stem = document.getElementById("new-stem").value.trim();
+  const opts = [0, 1, 2, 3].map(i => document.getElementById("new-opt" + i).value.trim());
+  if (!stem || opts.some(o => !o)) {
+    alert("Please complete the question stem and all four options.");
+    return;
+  }
+  const newItem = {
+    id: "custom-" + Date.now(),
+    discipline: document.getElementById("new-disc").value,
+    science: document.getElementById("new-sci").value,
+    tier: parseInt(document.getElementById("new-tier").value, 10),
+    stem,
+    options: opts,
+    answer: parseInt(document.getElementById("new-ans").value, 10),
+    rationale: document.getElementById("new-rat").value.trim() || "Custom RACP syllabus entry."
+  };
+  const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+  savedCustom.push(newItem);
+  localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
+  loadState();
+  closeModal();
+  resetQueueAndRender();
+}
+
+function exportProgressPDF() {
+  const completedItems = questions.filter(q => progress[q.id] && progress[q.id].attempts > 0);
+  if (completedItems.length === 0) {
+    alert("You haven't completed any questions yet! Answer at least one MCQ to generate your PDF study report.");
+    return;
+  }
+
+  let totalAttempts = 0, totalCorrect = 0, mastered = 0;
+  completedItems.forEach(q => {
+    const p = progress[q.id];
+    totalAttempts += p.attempts;
+    totalCorrect += p.correct;
+    if ((p.reps || 0) >= 2 && (p.interval || 0) >= 6) mastered++;
+  });
+  const acc = totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+
+  const discRows = DISCIPLINES.map(d => {
+    const st = getDisciplineStats(d);
+    if (st.attempts === 0) return "";
+    return `
+      <tr>
+        <td style="padding:6px;border:1px solid #cbd5e1;">${d}</td>
+        <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">Tier ${st.unlockedTier}/3</td>
+        <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${st.correct}/${st.attempts} (${st.acc}%)</td>
+        <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${st.mastered}/${st.total}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const itemsHTML = completedItems.map((q, i) => {
+    const p = progress[q.id];
+    const userIdx = p.lastUserOption;
+    const isCorrect = userIdx === q.answer;
+    const userChoiceText = userIdx !== undefined ? `${String.fromCharCode(65 + userIdx)}. ${q.options[userIdx]}` : "Recorded";
+    const correctChoiceText = `${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}`;
+
+    return `
+      <div class="print-item">
+        <div style="font-size:0.82rem;color:#475569;margin-bottom:4px;">
+          <strong>#${i + 1} &bull; ${q.discipline}</strong> | ${q.science} | Tier ${q.tier} |
+          <span class="${isCorrect ? "print-badge-ok" : "print-badge-err"}">${isCorrect ? "CORRECT" : "INCORRECT"}</span>
+          (Attempts: ${p.attempts}, SRS Interval: ${p.interval || 0}d)
+        </div>
+        <div style="font-weight:600;margin-bottom:6px;">${q.stem}</div>
+        ${p.lastNote ? `<div style="font-size:0.86rem;background:#f1f5f9;padding:6px 8px;margin-bottom:6px;"><strong>Your Active Recall Note:</strong> ${p.lastNote.replace(/</g, "&lt;")}</div>` : ""}
+        <div style="font-size:0.88rem;"><strong>Your Selected Answer:</strong> ${userChoiceText}</div>
+        <div style="font-size:0.88rem;color:#15803d;"><strong>Correct RACP Answer:</strong> ${correctChoiceText}</div>
+        <div style="font-size:0.86rem;margin-top:6px;color:#334155;"><strong>Rationale:</strong> ${q.rationale}</div>
+      </div>
+    `;
+  }).join("");
+
+  const reportEl = document.getElementById("print-report");
+  reportEl.innerHTML = `
+    <div class="print-header">
+      <h1 style="margin:0 0 4px;">RACP Basic Training — MCQ Progress &amp; Review Report</h1>
+      <div style="font-size:0.9rem;color:#475569;">Generated on ${new Date().toLocaleString()}</div>
+    </div>
+
+    <div class="print-summary-grid">
+      <div class="print-stat"><strong>Completed Questions</strong><br>${completedItems.length} / ${questions.length}</div>
+      <div class="print-stat"><strong>Total Attempts</strong><br>${totalAttempts}</div>
+      <div class="print-stat"><strong>Overall Accuracy</strong><br>${acc}%</div>
+      <div class="print-stat"><strong>Mastered Cards</strong><br>${mastered}</div>
+    </div>
+
+    <h3>Discipline Performance Breakdown</h3>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:22px;font-size:0.88rem;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="padding:6px;border:1px solid #cbd5e1;text-align:left;">RACP Discipline</th>
+          <th style="padding:6px;border:1px solid #cbd5e1;">Unlocked Tier</th>
+          <th style="padding:6px;border:1px solid #cbd5e1;">Score &amp; Accuracy</th>
+          <th style="padding:6px;border:1px solid #cbd5e1;">Mastered</th>
+        </tr>
+      </thead>
+      <tbody>${discRows}</tbody>
+    </table>
+
+    <h3>Completed Questions, Answers &amp; Rationales</h3>
+    ${itemsHTML}
+  `;
+
+  window.print();
+}
+
+// Init
+loadState();
+populateDropdowns();
+resetQueueAndRender();
+</script>
+</body>
+</html>
