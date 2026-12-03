@@ -589,13 +589,11 @@
 
 <script>
 const DOMAINS = [
-  // Section 1 Domains
   { name: "Literary Fiction & Prose", section: "S1" },
   { name: "Poetry & Figurative Texts", section: "S1" },
   { name: "Philosophy & Ethics", section: "S1" },
   { name: "Social Sciences & History", section: "S1" },
   { name: "Editorial, Satire & Cartoons", section: "S1" },
-  // Section 3 Domains
   { name: "Biology & Biochemistry", section: "S3" },
   { name: "General & Physical Chemistry", section: "S3" },
   { name: "Organic Chemistry", section: "S3" },
@@ -603,8 +601,6 @@ const DOMAINS = [
 ];
 
 const DEFAULT_QUESTIONS = [
-  // ===================== SECTION 1 =====================
-  // Literary Fiction & Prose
   {
     id: "s1-lit-1",
     section: "S1",
@@ -656,8 +652,6 @@ const DEFAULT_QUESTIONS = [
     answer: 0,
     rationale: "Structural words ('buttressed', 'vaulted') depict an imposing defensive edifice whose effect is to invert blame onto the victim—demonstrating strategic deflection rather than genuine remorse or fragility."
   },
-
-  // Poetry & Figurative Texts
   {
     id: "s1-poet-1",
     section: "S1",
@@ -709,8 +703,6 @@ const DEFAULT_QUESTIONS = [
     answer: 0,
     rationale: "The saint remains detached and passive ('never blinked'), whereas the gargoyle actively processes the elements ('swallows rain and spits it'), elevating functional resilience and worldly engagement over detached idealism."
   },
-
-  // Philosophy & Ethics
   {
     id: "s1-phil-1",
     section: "S1",
@@ -762,8 +754,6 @@ const DEFAULT_QUESTIONS = [
     answer: 0,
     rationale: "The passage explicitly defines pardon contingent upon full restitution as 'mere commercial settlement', disqualifying it from authentic forgiveness. Options B–D reflect the tension between memory and release."
   },
-
-  // Social Sciences & History
   {
     id: "s1-soc-1",
     section: "S1",
@@ -815,8 +805,6 @@ const DEFAULT_QUESTIONS = [
     answer: 0,
     rationale: "This articulates Goodhart's Law: high-stakes auditing drives institutions to game or optimise specifically for the measured proxy, severing its correlation with true performance."
   },
-
-  // Editorial, Satire & Cartoons
   {
     id: "s1-sat-1",
     section: "S1",
@@ -868,9 +856,6 @@ const DEFAULT_QUESTIONS = [
     answer: 0,
     rationale: "Phrases like 'curate a frictionless consensus' and preventing 'cognitive discomfort' dress up algorithmic suppression in the benign therapeutic language of user care."
   },
-
-  // ===================== SECTION 3 =====================
-  // Biology & Biochemistry
   {
     id: "s3-bio-1",
     section: "S3",
@@ -922,8 +907,6 @@ const DEFAULT_QUESTIONS = [
     answer: 0,
     rationale: "Disease prevalence q² = 1/10,000 ⇒ q = 0.01, p = 0.99. Carrier frequency 2pq = 2(0.99)(0.01) ≈ 0.0198 (~2%). Non-carriers p² ≈ 0.98. Out of 10,000 unaffected people: ~200 are true carriers (all 200 test positive, 100% sens), while 1% of 9,800 non-carriers = 98 test false positive (99% spec). PPV = 200 / (200 + 98) = 200/298 ≈ 67.1%."
   },
-
-  // General & Physical Chemistry
   {
     id: "s3-chem-1",
     section: "S3",
@@ -975,8 +958,6 @@ const DEFAULT_QUESTIONS = [
     answer: 0,
     rationale: "Doubling [X] (Run 1 → 2) quadruples the rate ⇒ 2nd order in X. Tripling [Y] (Run 2 → 3) leaves rate unchanged ⇒ 0th order in Y. Rate = k[X]². From Run 1: k = (2.0 × 10⁻³)/(0.10)² = 0.20 M⁻¹s⁻¹. For [X] = 0.30 M: Rate = 0.20 × (0.30)² = 0.20 × 0.09 = 0.018 = 1.8 × 10⁻² M/s."
   },
-
-  // Organic Chemistry
   {
     id: "s3-org-1",
     section: "S3",
@@ -1000,4 +981,577 @@ const DEFAULT_QUESTIONS = [
     discipline: "Organic Chemistry",
     skill: "Mechanistic & Pathway Deduction",
     tier: 2,
-    stimulus: "An unknown organic compound has molecular formula C₄H₈O₂. Its infrared (IR) spectrum shows a strong sharp absorption at 1740 cm⁻¹ and no broad absorption between 2500 and 3500 cm⁻¹. Its ¹H NMR spectrum consists of three signals:\n• δ 1.25 ppm (triplet, 3H)\n• δ 2.04 ppm (singlet, 3H)\n• δ 4.12 ppm (quartet
+    stimulus: "An unknown organic compound has molecular formula C₄H₈O₂. Its infrared (IR) spectrum shows a strong sharp absorption at 1740 cm⁻¹ and no broad absorption between 2500 and 3500 cm⁻¹. Its ¹H NMR spectrum consists of three signals:\n• δ 1.25 ppm (triplet, 3H)\n• δ 2.04 ppm (singlet, 3H)\n• δ 4.12 ppm (quartet, 2H)",
+    stem: "What is the structure of this compound?",
+    options: [
+      "Ethyl ethanoate (CH₃COOCH₂CH₃)",
+      "Methyl propanoate (CH₃CH₂COOCH₃)",
+      "Butanoic acid (CH₃CH₂CH₂COOH)",
+      "2-Hydroxybutan-3-one (CH₃COCH(OH)CH₃)"
+    ],
+    answer: 0,
+    rationale: "1740 cm⁻¹ with no O–H stretch indicates an ester. The triplet (3H) + quartet (2H at 4.12 ppm, deshielded next to oxygen) indicates an –OCH₂CH₃ ethyl group, while the 3H singlet at 2.04 ppm corresponds to an isolated CH₃C(=O)– acyl group: ethyl ethanoate."
+  },
+  {
+    id: "s3-org-3",
+    section: "S3",
+    discipline: "Organic Chemistry",
+    skill: "Mechanistic & Pathway Deduction",
+    tier: 3,
+    stimulus: "Compare the acidity (pKa in water) of four substituted phenols:\n1. Phenol (pKa = 10.0)\n2. 4-Methylphenol\n3. 4-Nitrophenol\n4. 3-Nitrophenol",
+    stem: "Which sequence correctly orders these compounds from MOST acidic (lowest pKa) to LEAST acidic (highest pKa)?",
+    options: [
+      "4-Nitrophenol > 3-Nitrophenol > Phenol > 4-Methylphenol",
+      "3-Nitrophenol > 4-Nitrophenol > Phenol > 4-Methylphenol",
+      "4-Methylphenol > Phenol > 3-Nitrophenol > 4-Nitrophenol",
+      "4-Nitrophenol > Phenol > 3-Nitrophenol > 4-Methylphenol"
+    ],
+    answer: 0,
+    rationale: "4-Nitrophenol stabilises the conjugate phenoxide anion via both inductive (−I) and direct resonance (−M) delocalisation onto the para-nitro oxygens (pKa ~7.2). 3-Nitrophenol only provides inductive stabilisation (pKa ~8.4). Phenol is intermediate (10.0), and electron-donating 4-methyl destabilises phenoxide (pKa ~10.3)."
+  },
+  {
+    id: "s3-phys-1",
+    section: "S3",
+    discipline: "Physics & Quantitative Reasoning",
+    skill: "Quantitative & Graphical Modelling",
+    tier: 1,
+    stimulus: "An incompressible, non-viscous fluid flows steadily through a horizontal cylindrical pipe whose radius narrows smoothly from R₁ = 4.0 cm in Section 1 to R₂ = 2.0 cm in Section 2. The fluid speed in Section 1 is v₁ = 1.5 m/s.",
+    stem: "What is the fluid speed v₂ in Section 2?",
+    options: [
+      "6.0 m/s",
+      "3.0 m/s",
+      "0.375 m/s",
+      "12.0 m/s"
+    ],
+    answer: 0,
+    rationale: "By the continuity equation A₁v₁ = A₂v₂, where A = πR². Halving the radius (4.0 cm → 2.0 cm) reduces cross-sectional area by a factor of 2² = 4, so velocity quadruples: v₂ = 4 × 1.5 m/s = 6.0 m/s."
+  },
+  {
+    id: "s3-phys-2",
+    section: "S3",
+    discipline: "Physics & Quantitative Reasoning",
+    skill: "Quantitative & Graphical Modelling",
+    tier: 2,
+    stimulus: "A diagnostic radionuclide has a physical half-life of 6.0 hours and a biological clearance half-life of 3.0 hours (both following independent first-order exponential kinetics).",
+    stem: "After 6.0 hours inside the patient, what fraction of the initial administered activity remains in the body?",
+    options: [
+      "1/8",
+      "1/4",
+      "1/2",
+      "1/16"
+    ],
+    answer: 0,
+    rationale: "Effective decay rate λ_eff = λ_phys + λ_biol ⇒ 1/T_eff = 1/6 + 1/3 = 3/6 = 1/2 ⇒ T_eff = 2.0 hours. Over 6.0 hours, 6.0 / 2.0 = 3 effective half-lives elapse, leaving (1/2)³ = 1/8 of the initial activity."
+  },
+  {
+    id: "s3-phys-3",
+    section: "S3",
+    discipline: "Physics & Quantitative Reasoning",
+    skill: "Quantitative & Graphical Modelling",
+    tier: 3,
+    stimulus: "Two identical resistors of resistance R are connected in parallel across an ideal battery of EMF ε, dissipating total power P₀. The same two resistors are then reconnected in series across the same ideal battery ε.",
+    stem: "What is the new total power dissipated by the series combination in terms of P₀?",
+    options: [
+      "P₀ / 4",
+      "P₀ / 2",
+      "2 P₀",
+      "4 P₀"
+    ],
+    answer: 0,
+    rationale: "In parallel, R_eq1 = R/2, so P₀ = ε² / (R/2) = 2ε²/R. In series, R_eq2 = 2R, so P_series = ε² / (2R) = (1/4)(2ε²/R) = P₀ / 4."
+  }
+];
+
+// State Management
+let questions = [];
+let progress = {};
+let studyMode = "due";
+let queue = [];
+let currentIndex = 0;
+let answeredCurrent = false;
+
+function loadState() {
+  const savedCustom = JSON.parse(localStorage.getItem("gamsat_custom_mcqs") || "[]");
+  questions = [...DEFAULT_QUESTIONS, ...savedCustom];
+  progress = JSON.parse(localStorage.getItem("gamsat_srs_progress") || "{}");
+}
+
+function saveState() {
+  localStorage.setItem("gamsat_srs_progress", JSON.stringify(progress));
+}
+
+function getDomainStats(domainName) {
+  const domQs = questions.filter(q => q.discipline === domainName);
+  let attempts = 0, correct = 0, mastered = 0;
+  domQs.forEach(q => {
+    const p = progress[q.id];
+    if (p) {
+      attempts += p.attempts || 0;
+      correct += p.correct || 0;
+      if ((p.reps || 0) >= 2 && (p.interval || 0) >= 6) mastered++;
+    }
+  });
+  const acc = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+  let unlockedTier = 1;
+  if (correct >= 1 && acc >= 60) unlockedTier = 2;
+  if (correct >= 2 && acc >= 75) unlockedTier = 3;
+  return { total: domQs.length, attempts, correct, mastered, acc, unlockedTier };
+}
+
+function populateDropdowns() {
+  const secFilter = document.getElementById("filter-section").value;
+  const filterDisc = document.getElementById("filter-discipline");
+  const currentDisc = filterDisc.value;
+
+  filterDisc.innerHTML = `<option value="ALL">${secFilter === "ALL" ? "All S1 & S3 Domains" : "All " + secFilter + " Domains"}</option>`;
+  DOMAINS.forEach(d => {
+    if (secFilter === "ALL" || d.section === secFilter) {
+      const opt = document.createElement("option");
+      opt.value = d.name;
+      opt.textContent = `[${d.section}] ${d.name}`;
+      filterDisc.appendChild(opt);
+    }
+  });
+  if ([...filterDisc.options].some(o => o.value === currentDisc)) {
+    filterDisc.value = currentDisc;
+  }
+
+  const newDisc = document.getElementById("new-disc");
+  if (newDisc.options.length === 0) {
+    DOMAINS.forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = d.name;
+      opt.textContent = `[${d.section}] ${d.name}`;
+      newDisc.appendChild(opt);
+    });
+  }
+}
+
+function onSectionFilterChange() {
+  populateDropdowns();
+  resetQueueAndRender();
+}
+
+function buildQueue() {
+  const secFilter = document.getElementById("filter-section").value;
+  const discFilter = document.getElementById("filter-discipline").value;
+  const skillFilter = document.getElementById("filter-skill").value;
+  const tierFilter = document.getElementById("filter-tier").value;
+  const sortBy = document.getElementById("sort-by").value;
+  const now = Date.now();
+
+  let filtered = questions.filter(q => {
+    if (secFilter !== "ALL" && q.section !== secFilter) return false;
+    if (discFilter !== "ALL" && q.discipline !== discFilter) return false;
+    if (skillFilter !== "ALL" && q.skill !== skillFilter) return false;
+
+    const dStats = getDomainStats(q.discipline);
+    if (tierFilter === "ADAPTIVE") {
+      if (q.tier > dStats.unlockedTier) return false;
+    } else if (tierFilter !== "ALL") {
+      if (q.tier !== parseInt(tierFilter, 10)) return false;
+    }
+
+    const p = progress[q.id];
+    if (studyMode === "due") {
+      return !p || (p.due || 0) <= now;
+    } else if (studyMode === "incorrect") {
+      return p && p.attempts > 0 && (p.correct / p.attempts < 0.7 || p.ease < 2.3);
+    }
+    return true;
+  });
+
+  if (filtered.length === 0 && tierFilter === "ADAPTIVE" && studyMode === "due") {
+    filtered = questions.filter(q => {
+      if (secFilter !== "ALL" && q.section !== secFilter) return false;
+      if (discFilter !== "ALL" && q.discipline !== discFilter) return false;
+      if (skillFilter !== "ALL" && q.skill !== skillFilter) return false;
+      const p = progress[q.id];
+      return !p || (p.due || 0) <= now;
+    });
+  }
+
+  filtered.sort((a, b) => {
+    const pa = progress[a.id] || { due: 0 };
+    const pb = progress[b.id] || { due: 0 };
+    if (sortBy === "section_asc") return a.section.localeCompare(b.section) || a.discipline.localeCompare(b.discipline) || a.tier - b.tier;
+    if (sortBy === "section_desc") return b.section.localeCompare(a.section) || a.discipline.localeCompare(b.discipline) || a.tier - b.tier;
+    if (sortBy === "discipline_asc") return a.discipline.localeCompare(b.discipline) || a.tier - b.tier;
+    if (sortBy === "skill_asc") return a.skill.localeCompare(b.skill) || a.tier - b.tier;
+    if (sortBy === "difficulty_asc") return a.tier - b.tier || a.section.localeCompare(b.section);
+    if (sortBy === "difficulty_desc") return b.tier - a.tier || a.section.localeCompare(b.section);
+    if (sortBy === "due_first") return (pa.due || 0) - (pb.due || 0);
+    const aDue = (pa.due || 0) <= now ? 0 : 1;
+    const bDue = (pb.due || 0) <= now ? 0 : 1;
+    return aDue - bDue || a.tier - b.tier || (pa.due || 0) - (pb.due || 0);
+  });
+
+  queue = filtered;
+  currentIndex = 0;
+  answeredCurrent = false;
+}
+
+function resetQueueAndRender() {
+  buildQueue();
+  updateStats();
+  renderOverview();
+  renderCurrentQuestion();
+}
+
+function setStudyMode(mode) {
+  studyMode = mode;
+  document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+  document.getElementById("pill-" + mode).classList.add("active");
+  resetQueueAndRender();
+}
+
+function updateStats() {
+  const now = Date.now();
+  let dueCount = 0, totalAttempts = 0, totalCorrect = 0, masteredCount = 0;
+  questions.forEach(q => {
+    const p = progress[q.id];
+    if (!p || (p.due || 0) <= now) dueCount++;
+    if (p) {
+      totalAttempts += p.attempts || 0;
+      totalCorrect += p.correct || 0;
+      if ((p.reps || 0) >= 2 && (p.interval || 0) >= 6) masteredCount++;
+    }
+  });
+  document.getElementById("stat-due").textContent = dueCount;
+  document.getElementById("stat-completed").textContent = totalAttempts;
+  document.getElementById("stat-accuracy").textContent = totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) + "%" : "0%";
+  document.getElementById("stat-mastered").textContent = `${masteredCount} / ${questions.length}`;
+}
+
+function toggleOverview() {
+  document.getElementById("discipline-overview").classList.toggle("open");
+}
+
+function renderOverview() {
+  const box = document.getElementById("discipline-overview");
+  box.innerHTML = DOMAINS.map((d, idx) => {
+    const st = getDomainStats(d.name);
+    const pct = st.total ? Math.round((st.mastered / st.total) * 100) : 0;
+    return `
+      <div class="disc-tile" data-domain-idx="${idx}">
+        <div class="disc-tile-top">
+          <span>[${d.section}] ${d.name}</span>
+          <span>Tier ${st.unlockedTier}/3</span>
+        </div>
+        <div class="disc-tile-sub">Accuracy: ${st.acc}% &bull; Mastered: ${st.mastered}/${st.total}</div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+}
+
+document.getElementById("discipline-overview").addEventListener("click", function (e) {
+  const tile = e.target.closest(".disc-tile");
+  if (!tile) return;
+  const dom = DOMAINS[Number(tile.dataset.domainIdx)];
+  if (!dom) return;
+  document.getElementById("filter-section").value = dom.section;
+  populateDropdowns();
+  document.getElementById("filter-discipline").value = dom.name;
+  resetQueueAndRender();
+});
+
+function renderCurrentQuestion() {
+  const container = document.getElementById("question-container");
+  if (queue.length === 0) {
+    container.innerHTML = `
+      <div style="text-align:center;padding:32px 12px;">
+        <h3>&#127881; All caught up in this view!</h3>
+        <p style="color:var(--muted);max-width:480px;margin:8px auto 18px;">
+          No GAMSAT questions are currently due under your active filters. Switch to <strong>All Matching Questions</strong> to keep advancing through difficulty tiers or reset filters.
+        </p>
+        <button class="btn btn-pink" onclick="setStudyMode('all')">Practice All Matching Questions</button>
+      </div>
+    `;
+    return;
+  }
+
+  const q = queue[currentIndex];
+  const p = progress[q.id];
+  const recallEnabled = document.getElementById("toggle-recall").checked;
+  const srsBadge = p
+    ? `Interval: ${p.interval}d &bull; Reps: ${p.reps}`
+    : "New Card";
+
+  const tierLabels = {
+    1: "Tier 1: Foundation",
+    2: "Tier 2: Multi-Step Inference",
+    3: "Tier 3: Complex Synthesis"
+  };
+
+  const secLabel = q.section === "S1" ? "Section 1 &bull; Humanities" : "Section 3 &bull; Sciences";
+  const secClass = q.section === "S1" ? "tag-sec-s1" : "tag-sec-s3";
+  const recallPrompt = q.section === "S1"
+    ? "&#129504; Active Recall Step: Summarise the author's core claim, tone, or implicit assumption in your own words before viewing options:"
+    : "&#129504; Active Recall Step: Map out the governing relationship, equation, or causal mechanism before viewing options:";
+
+  container.innerHTML = `
+    <div class="q-meta">
+      <span class="tag ${secClass}">${secLabel}</span>
+      <span class="tag tag-disc">${q.discipline}</span>
+      <span class="tag tag-sci">${q.skill}</span>
+      <span class="tag tag-tier${q.tier}">${tierLabels[q.tier]}</span>
+      <span class="tag tag-srs">Card ${currentIndex + 1} of ${queue.length} &bull; ${srsBadge}</span>
+    </div>
+
+    ${q.stimulus ? `
+      <div class="stimulus-box ${q.section === "S1" ? "s1-passage" : ""}">
+        <span class="stimulus-label">${q.section === "S1" ? "Stimulus Passage / Text" : "Scientific Stimulus & Data"}</span>
+        ${q.stimulus}
+      </div>
+    ` : ""}
+
+    <div class="q-stem">${q.stem}</div>
+
+    ${recallEnabled ? `
+      <div class="recall-box" id="recall-section">
+        <label for="recall-input">${recallPrompt}</label>
+        <textarea id="recall-input" placeholder="Write your deduction or working here first..."></textarea>
+        <button class="btn btn-blue" id="reveal-options-btn" onclick="revealOptions()">Reveal MCQ Options</button>
+      </div>
+    ` : ""}
+
+    <div class="options-list" id="options-list" style="display:${recallEnabled ? "none" : "flex"};">
+      ${q.options.map((opt, idx) => `
+        <button class="option-btn" id="opt-${idx}" onclick="selectOption(${idx})">
+          <span class="opt-letter">${String.fromCharCode(65 + idx)}</span>
+          <span>${opt}</span>
+        </button>
+      `).join("")}
+    </div>
+
+    <div class="rationale-box" id="rationale-box">
+      <div id="recall-recap-slot"></div>
+      <div class="rationale-text">
+        <strong>GAMSAT Reasoning Breakdown:</strong><br>${q.rationale}
+      </div>
+      <div class="srs-bar">
+        <div>
+          <strong>Spaced Repetition Rating:</strong>
+          <div style="font-size:0.8rem;color:var(--muted);">Schedule next review interval (SM-2)</div>
+        </div>
+        <div class="srs-buttons">
+          <button class="srs-btn srs-again" onclick="rateSRS(1)">Again (&lt;1d)</button>
+          <button class="srs-btn srs-hard" onclick="rateSRS(3)">Hard (1d)</button>
+          <button class="srs-btn srs-good" onclick="rateSRS(4)">Good (3–6d)</button>
+          <button class="srs-btn srs-easy" onclick="rateSRS(5)">Easy (7d+)</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function revealOptions() {
+  const list = document.getElementById("options-list");
+  const btn = document.getElementById("reveal-options-btn");
+  if (list) list.style.display = "flex";
+  if (btn) btn.style.display = "none";
+}
+
+function selectOption(chosenIdx) {
+  if (answeredCurrent) return;
+  answeredCurrent = true;
+  const q = queue[currentIndex];
+  const isCorrect = chosenIdx === q.answer;
+
+  q.options.forEach((_, idx) => {
+    const btn = document.getElementById("opt-" + idx);
+    btn.disabled = true;
+    if (idx === q.answer) btn.classList.add("correct");
+    else if (idx === chosenIdx) btn.classList.add("wrong");
+  });
+
+  const recallInput = document.getElementById("recall-input");
+  const userNote = recallInput ? recallInput.value.trim() : "";
+  if (userNote) {
+    document.getElementById("recall-recap-slot").innerHTML = `
+      <div class="user-note-recap"><strong>Your Active Recall Note:</strong> ${userNote.replace(/</g, "&lt;")}</div>
+    `;
+  }
+
+  const prev = progress[q.id] || { reps: 0, interval: 0, ease: 2.5, due: 0, attempts: 0, correct: 0 };
+  progress[q.id] = {
+    ...prev,
+    attempts: (prev.attempts || 0) + 1,
+    correct: (prev.correct || 0) + (isCorrect ? 1 : 0),
+    lastUserOption: chosenIdx,
+    lastNote: userNote,
+    lastAnsweredAt: new Date().toISOString()
+  };
+  saveState();
+  updateStats();
+  renderOverview();
+
+  document.getElementById("rationale-box").classList.add("visible");
+}
+
+function rateSRS(quality) {
+  const q = queue[currentIndex];
+  const p = progress[q.id] || { reps: 0, interval: 0, ease: 2.5, due: 0, attempts: 1, correct: 0 };
+
+  let reps = p.reps || 0;
+  let interval = p.interval || 0;
+  let ease = p.ease || 2.5;
+
+  if (quality < 3) {
+    reps = 0;
+    interval = 1;
+  } else {
+    if (reps === 0) interval = 1;
+    else if (reps === 1) interval = 6;
+    else interval = Math.round(interval * ease);
+    reps += 1;
+  }
+  ease = Math.max(1.3, ease + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const due = quality === 1 ? Date.now() + 10 * 60 * 1000 : Date.now() + interval * dayMs;
+
+  progress[q.id] = { ...p, reps, interval, ease: Number(ease.toFixed(2)), due };
+  saveState();
+  updateStats();
+  renderOverview();
+
+  if (currentIndex + 1 < queue.length) {
+    currentIndex++;
+    answeredCurrent = false;
+    renderCurrentQuestion();
+  } else {
+    resetQueueAndRender();
+  }
+}
+
+function openModal() {
+  document.getElementById("add-modal").classList.add("open");
+}
+function closeModal() {
+  document.getElementById("add-modal").classList.remove("open");
+}
+
+function saveCustomMCQ() {
+  const stimulus = document.getElementById("new-stimulus").value.trim();
+  const stem = document.getElementById("new-stem").value.trim();
+  const opts = [0, 1, 2, 3].map(i => document.getElementById("new-opt" + i).value.trim());
+  if (!stem || opts.some(o => !o)) {
+    alert("Please complete the question stem and all four options.");
+    return;
+  }
+  const newItem = {
+    id: "gamsat-custom-" + Date.now(),
+    section: document.getElementById("new-sec").value,
+    discipline: document.getElementById("new-disc").value,
+    skill: document.getElementById("new-skill").value,
+    tier: parseInt(document.getElementById("new-tier").value, 10),
+    stimulus,
+    stem,
+    options: opts,
+    answer: parseInt(document.getElementById("new-ans").value, 10),
+    rationale: document.getElementById("new-rat").value.trim() || "Custom GAMSAT practice entry."
+  };
+  const savedCustom = JSON.parse(localStorage.getItem("gamsat_custom_mcqs") || "[]");
+  savedCustom.push(newItem);
+  localStorage.setItem("gamsat_custom_mcqs", JSON.stringify(savedCustom));
+  loadState();
+  closeModal();
+  resetQueueAndRender();
+}
+
+function exportProgressPDF() {
+  const completedItems = questions.filter(q => progress[q.id] && progress[q.id].attempts > 0);
+  if (completedItems.length === 0) {
+    alert("You haven't completed any questions yet! Answer at least one MCQ to generate your PDF study report.");
+    return;
+  }
+
+  let totalAttempts = 0, totalCorrect = 0, mastered = 0;
+  completedItems.forEach(q => {
+    const p = progress[q.id];
+    totalAttempts += p.attempts;
+    totalCorrect += p.correct;
+    if ((p.reps || 0) >= 2 && (p.interval || 0) >= 6) mastered++;
+  });
+  const acc = totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+
+  const discRows = DOMAINS.map(d => {
+    const st = getDomainStats(d.name);
+    if (st.attempts === 0) return "";
+    return `
+      <tr>
+        <td style="padding:6px;border:1px solid #cbd5e1;">[${d.section}] ${d.name}</td>
+        <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">Tier ${st.unlockedTier}/3</td>
+        <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${st.correct}/${st.attempts} (${st.acc}%)</td>
+        <td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${st.mastered}/${st.total}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const itemsHTML = completedItems.map((q, i) => {
+    const p = progress[q.id];
+    const userIdx = p.lastUserOption;
+    const isCorrect = userIdx === q.answer;
+    const userChoiceText = userIdx !== undefined ? `${String.fromCharCode(65 + userIdx)}. ${q.options[userIdx]}` : "Recorded";
+    const correctChoiceText = `${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}`;
+
+    return `
+      <div class="print-item">
+        <div style="font-size:0.82rem;color:#475569;margin-bottom:4px;">
+          <strong>#${i + 1} &bull; [${q.section}] ${q.discipline}</strong> | ${q.skill} | Tier ${q.tier} |
+          <span class="${isCorrect ? "print-badge-ok" : "print-badge-err"}">${isCorrect ? "CORRECT" : "INCORRECT"}</span>
+          (Attempts: ${p.attempts}, SRS Interval: ${p.interval || 0}d)
+        </div>
+        ${q.stimulus ? `<div style="font-size:0.86rem;background:#f8fafc;border-left:3px solid #94a3b8;padding:6px 8px;margin-bottom:6px;white-space:pre-line;">${q.stimulus}</div>` : ""}
+        <div style="font-weight:600;margin-bottom:6px;">${q.stem}</div>
+        ${p.lastNote ? `<div style="font-size:0.86rem;background:#f1f5f9;padding:6px 8px;margin-bottom:6px;"><strong>Your Active Recall Note:</strong> ${p.lastNote.replace(/</g, "&lt;")}</div>` : ""}
+        <div style="font-size:0.88rem;"><strong>Your Selected Answer:</strong> ${userChoiceText}</div>
+        <div style="font-size:0.88rem;color:#15803d;"><strong>Correct GAMSAT Answer:</strong> ${correctChoiceText}</div>
+        <div style="font-size:0.86rem;margin-top:6px;color:#334155;"><strong>Rationale:</strong> ${q.rationale}</div>
+      </div>
+    `;
+  }).join("");
+
+  const reportEl = document.getElementById("print-report");
+  reportEl.innerHTML = `
+    <div class="print-header">
+      <h1 style="margin:0 0 4px;">GAMSAT Section 1 &amp; Section 3 — MCQ Progress &amp; Review Report</h1>
+      <div style="font-size:0.9rem;color:#475569;">Generated on ${new Date().toLocaleString()}</div>
+    </div>
+
+    <div class="print-summary-grid">
+      <div class="print-stat"><strong>Completed Questions</strong><br>${completedItems.length} / ${questions.length}</div>
+      <div class="print-stat"><strong>Total Attempts</strong><br>${totalAttempts}</div>
+      <div class="print-stat"><strong>Overall Accuracy</strong><br>${acc}%</div>
+      <div class="print-stat"><strong>Mastered Cards</strong><br>${mastered}</div>
+    </div>
+
+    <h3>Section &amp; Domain Performance Breakdown</h3>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:22px;font-size:0.88rem;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="padding:6px;border:1px solid #cbd5e1;text-align:left;">GAMSAT Domain</th>
+          <th style="padding:6px;border:1px solid #cbd5e1;">Unlocked Tier</th>
+          <th style="padding:6px;border:1px solid #cbd5e1;">Score &amp; Accuracy</th>
+          <th style="padding:6px;border:1px solid #cbd5e1;">Mastered</th>
+        </tr>
+      </thead>
+      <tbody>${discRows}</tbody>
+    </table>
+
+    <h3>Completed Questions, Answers &amp; Rationales</h3>
+    ${itemsHTML}
+  `;
+
+  window.print();
+}
+
+// Init
+loadState();
+populateDropdowns();
+resetQueueAndRender();
+</script>
+</body>
+</html>
