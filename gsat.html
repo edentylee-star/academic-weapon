@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAMSAT Section 1 &amp; Section 3 MCQ Question Bank</title>
+<style>
+  :root {
+    --blue: #B4E3F8;
+    --blue-dark: #2563eb;
+    --blue-soft: #eef8fe;
+    --pink: #F7B5DA;
+    --pink-dark: #db2777;
+    --pink-soft: #fdf2f8;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --green: #16a34a;
+    --green-bg: #dcfce7;
+    --red: #dc2626;
+    --red-bg: #fee2e2;
+    --amber: #d97706;
+    --amber-bg: #fef3c7;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    margin: 0;
+    padding: 0;
+    line-height: 1.55;
+  }
+
+  .container {
+    max-width: 1120px;
+    margin: 28px auto;
+    padding: 0 20px 60px;
+  }
+
+  /* Buttons */
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: transform 0.12s, opacity 0.15s, background 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { opacity: 0.92; transform: translateY(-1px); }
+  .btn-pink { background: var(--pink); color: #4a042e; }
+  .btn-dark { background: #0f172a; color: #ffffff; }
+  .btn-white { background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; }
+  .btn-blue { background: #0284c7; color: #ffffff; }
+
+  /* Stats Bar */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat-val { font-size: 1.4rem; font-weight: 700; margin-top: 2px; color: #0f172a; }
+
+  /* Controls & Filters */
+  .controls-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+  .controls-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    align-items: end;
+  }
+  .control-group label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+  select, input[type="text"], textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 0.92rem;
+    font-family: inherit;
+    background: #fff;
+    color: var(--ink);
+  }
+  .mode-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    align-items: center;
+  }
+  .pill {
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 0.83rem;
+    font-weight: 600;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    cursor: pointer;
+  }
+  .pill.active {
+    background: var(--pink);
+    border-color: #f472b6;
+    color: #4a042e;
+  }
+
+  /* Domain Mastery Drawer */
+  .discipline-overview {
+    display: none;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .discipline-overview.open { display: grid; }
+  .disc-tile {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .disc-tile:hover { border-color: #38bdf8; }
+  .disc-tile-top { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.85rem; }
+  .disc-tile-sub { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+  .bar-bg { height: 6px; background: #e2e8f0; border-radius: 99px; margin-top: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #0284c7; border-radius: 99px; }
+
+  /* Question Card */
+  .q-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 26px 28px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  }
+  .q-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .tag {
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+  .tag-sec-s1 { background: #fdf2f8; color: #9d174d; border: 1px solid #fbcfe8; }
+  .tag-sec-s3 { background: #eef8fe; color: #0369a1; border: 1px solid #bae6fd; }
+  .tag-disc { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+  .tag-sci { background: #f5f3ff; color: #5b21b6; border: 1px solid #ddd6fe; }
+  .tag-tier1 { background: #ecfdf5; color: #047857; }
+  .tag-tier2 { background: #fffbeb; color: #b45309; }
+  .tag-tier3 { background: #fef2f2; color: #b91c1c; }
+  .tag-srs { background: #f1f5f9; color: #475569; margin-left: auto; }
+
+  /* Stimulus Passage / Data Block */
+  .stimulus-box {
+    background: #f8fafc;
+    border-left: 4px solid #38bdf8;
+    border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+    font-size: 0.96rem;
+    color: #1e293b;
+    white-space: pre-line;
+  }
+  .stimulus-box.s1-passage {
+    border-left-color: #f472b6;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.01rem;
+    line-height: 1.65;
+  }
+  .stimulus-label {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .q-stem {
+    font-size: 1.04rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 18px;
+    white-space: pre-line;
+  }
+
+  /* Active Recall Scratchpad */
+  .recall-box {
+    background: #f8fafc;
+    border: 1.5px dashed #93c5fd;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .recall-box label {
+    display: block;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: #0369a1;
+    margin-bottom: 6px;
+  }
+  .recall-box textarea {
+    min-height: 76px;
+    resize: vertical;
+    margin-bottom: 10px;
+  }
+
+  /* Options */
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .option-btn {
+    text-align: left;
+    padding: 13px 16px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    font-size: 0.96rem;
+    cursor: pointer;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .option-btn:hover:not(:disabled) {
+    border-color: #38bdf8;
+    background: var(--blue-soft);
+  }
+  .option-btn.correct {
+    border-color: var(--green);
+    background: var(--green-bg);
+    color: #14532d;
+    font-weight: 600;
+  }
+  .option-btn.wrong {
+    border-color: var(--red);
+    background: var(--red-bg);
+    color: #7f1d1d;
+  }
+  .opt-letter {
+    font-weight: 700;
+    min-width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.84rem;
+  }
+
+  /* Rationale & SRS Rating */
+  .rationale-box {
+    display: none;
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+    margin-top: 10px;
+  }
+  .rationale-box.visible { display: block; }
+  .user-note-recap {
+    background: #eff6ff;
+    border-left: 4px solid #3b82f6;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+  }
+  .rationale-text {
+    background: #f8fafc;
+    padding: 14px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 0.94rem;
+    margin-bottom: 16px;
+  }
+  .srs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--pink-soft);
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid #fbcfe8;
+  }
+  .srs-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .srs-btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    font-weight: 700;
+    font-size: 0.84rem;
+    cursor: pointer;
+    color: #fff;
+  }
+  .srs-again { background: #dc2626; }
+  .srs-hard { background: #d97706; }
+  .srs-good { background: #0284c7; }
+  .srs-easy { background: #16a34a; }
+
+  /* Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    max-width: 700px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px 28px;
+  }
+  .modal h2 { margin-top: 0; }
+  .form-grid { display: grid; gap: 12px; }
+
+  /* Print / PDF Export Styling */
+  #print-report { display: none; }
+  @media print {
+    body { background: #fff; color: #000; }
+    .no-print { display: none !important; }
+    #print-report { display: block !important; }
+    .print-header {
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+    }
+    .print-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .print-stat {
+      border: 1px solid #cbd5e1;
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+    .print-item {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+    }
+    .print-badge-ok { color: #15803d; font-weight: 700; }
+    .print-badge-err { color: #b91c1c; font-weight: 700; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container no-print">
+
+  <!-- Summary KPIs -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Due for Review</div>
+      <div class="stat-val" id="stat-due">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Completed Attempts</div>
+      <div class="stat-val" id="stat-completed">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Overall Accuracy</div>
+      <div class="stat-val" id="stat-accuracy">0%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Mastered Cards</div>
+      <div class="stat-val" id="stat-mastered">0 / 0</div>
+    </div>
+  </div>
+
+  <!-- Filter & Sort Controls -->
+  <div class="controls-card">
+    <div class="controls-row">
+      <div class="control-group">
+        <label for="filter-section">GAMSAT Section</label>
+        <select id="filter-section" onchange="onSectionFilterChange()">
+          <option value="ALL">All Sections (S1 &amp; S3)</option>
+          <option value="S1">Section 1: Humanities &amp; Social Sciences</option>
+          <option value="S3">Section 3: Biological &amp; Physical Sciences</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="filter-discipline">Discipline / Stimulus Genre</label>
+        <select id="filter-discipline" onchange="resetQueueAndRender()">
+          <option value="ALL">All Disciplines &amp; Genres</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="filter-skill">Cognitive Reasoning Skill</label>
+        <select id="filter-skill" onchange="resetQueueAndRender()">
+          <option value="ALL">All Cognitive Skills</option>
+          <option value="Tone, Subtext & Inference">S1: Tone, Subtext &amp; Inference</option>
+          <option value="Argument & Logical Structure">S1: Argument &amp; Logical Structure</option>
+          <option value="Figurative & Poetic Synthesis">S1: Figurative &amp; Poetic Synthesis</option>
+          <option value="Quantitative & Graphical Modelling">S3: Quantitative &amp; Graphical Modelling</option>
+          <option value="Mechanistic & Pathway Deduction">S3: Mechanistic &amp; Pathway Deduction</option>
+          <option value="Experimental Design & Variables">S3: Experimental Design &amp; Variables</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="sort-by">Sort Question Queue By</label>
+        <select id="sort-by" onchange="resetQueueAndRender()">
+          <option value="adaptive">Adaptive Difficulty + Due First (Recommended)</option>
+          <option value="section_asc">Section (S1 &rarr; S3)</option>
+          <option value="section_desc">Section (S3 &rarr; S1)</option>
+          <option value="discipline_asc">Discipline / Genre (A &rarr; Z)</option>
+          <option value="skill_asc">Cognitive Skill (A &rarr; Z)</option>
+          <option value="difficulty_asc">Difficulty (Tier 1 &rarr; Tier 3)</option>
+          <option value="difficulty_desc">Difficulty (Tier 3 &rarr; Tier 1)</option>
+          <option value="due_first">Spaced Repetition Due Date</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="filter-tier">Difficulty Tier Override</label>
+        <select id="filter-tier" onchange="resetQueueAndRender()">
+          <option value="ADAPTIVE">Auto-Escalate by Progress</option>
+          <option value="ALL">Show All Tiers (1–3)</option>
+          <option value="1">Tier 1: Direct Comprehension / Core Concept</option>
+          <option value="2">Tier 2: Multi-Step Inference / Data Integration</option>
+          <option value="3">Tier 3: Subtle Ambiguity / Novel Model Synthesis</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="mode-pills">
+      <span style="font-size:0.8rem;font-weight:700;color:var(--muted);">Study Mode:</span>
+      <button class="pill active" id="pill-due" onclick="setStudyMode('due')">Due + Unseen Queue</button>
+      <button class="pill" id="pill-all" onclick="setStudyMode('all')">All Matching Questions</button>
+      <button class="pill" id="pill-incorrect" onclick="setStudyMode('incorrect')">Incorrect / Hard Review</button>
+      <label style="margin-left:auto;font-size:0.84rem;display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <input type="checkbox" id="toggle-recall" checked onchange="renderCurrentQuestion()">
+        Active Recall Scratchpad before MCQs
+      </label>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+      <button class="btn btn-white" onclick="toggleOverview()">&#128202; Domains &amp; Tiers</button>
+      <button class="btn btn-pink" onclick="openModal()">+ Add / Import GAMSAT MCQ</button>
+      <button class="btn btn-dark" onclick="exportProgressPDF()">&#128196; Export Progress PDF</button>
+    </div>
+
+    <!-- Collapsible Domain Breakdown -->
+    <div class="discipline-overview" id="discipline-overview"></div>
+  </div>
+
+  <!-- Main Question Card -->
+  <div class="q-card" id="question-container"></div>
+</div>
+
+<!-- Add / Import Modal -->
+<div class="modal-backdrop no-print" id="add-modal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2>Add Custom GAMSAT MCQ</h2>
+      <button class="btn btn-white" onclick="closeModal()">&#10005;</button>
+    </div>
+    <div class="form-grid">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label>Section</label>
+          <select id="new-sec">
+            <option value="S1">Section 1 (Humanities &amp; Social Sciences)</option>
+            <option value="S3">Section 3 (Biological &amp; Physical Sciences)</option>
+          </select>
+        </div>
+        <div>
+          <label>Discipline / Genre</label>
+          <select id="new-disc"></select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label>Cognitive Reasoning Skill</label>
+          <select id="new-skill">
+            <option value="Tone, Subtext & Inference">S1: Tone, Subtext &amp; Inference</option>
+            <option value="Argument & Logical Structure">S1: Argument &amp; Logical Structure</option>
+            <option value="Figurative & Poetic Synthesis">S1: Figurative &amp; Poetic Synthesis</option>
+            <option value="Quantitative & Graphical Modelling">S3: Quantitative &amp; Graphical Modelling</option>
+            <option value="Mechanistic & Pathway Deduction">S3: Mechanistic &amp; Pathway Deduction</option>
+            <option value="Experimental Design & Variables">S3: Experimental Design &amp; Variables</option>
+          </select>
+        </div>
+        <div>
+          <label>Difficulty Tier</label>
+          <select id="new-tier">
+            <option value="1">Tier 1 (Foundation)</option>
+            <option value="2">Tier 2 (Multi-Step Synthesis)</option>
+            <option value="3">Tier 3 (High-Complexity / Nuance)</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label>Stimulus Unit (Passage, Excerpt, Experimental Scenario, or Equations)</label>
+        <textarea id="new-stimulus" rows="4" placeholder="Paste the reading passage, poem, data table, or scientific background here..."></textarea>
+      </div>
+      <div>
+        <label>Lead-in Question Stem</label>
+        <textarea id="new-stem" rows="2" placeholder="Enter the specific question prompt..."></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input type="text" id="new-opt0" placeholder="Option A">
+        <input type="text" id="new-opt1" placeholder="Option B">
+        <input type="text" id="new-opt2" placeholder="Option C">
+        <input type="text" id="new-opt3" placeholder="Option D">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;">
+        <div>
+          <label>Correct Option</label>
+          <select id="new-ans">
+            <option value="0">Option A</option>
+            <option value="1">Option B</option>
+            <option value="2">Option C</option>
+            <option value="3">Option D</option>
+          </select>
+        </div>
+        <div>
+          <label>ACER-Style Reasoning Rationale</label>
+          <input type="text" id="new-rat" placeholder="Explain why the key is valid and why distractors fail...">
+        </div>
+      </div>
+      <button class="btn btn-pink" onclick="saveCustomMCQ()">Save to GAMSAT Bank</button>
+    </div>
+  </div>
+</div>
+
+<!-- Dedicated Printable PDF Report Container -->
+<div id="print-report"></div>
+
+<script>
+const DOMAINS = [
+  // Section 1 Domains
+  { name: "Literary Fiction & Prose", section: "S1" },
+  { name: "Poetry & Figurative Texts", section: "S1" },
+  { name: "Philosophy & Ethics", section: "S1" },
+  { name: "Social Sciences & History", section: "S1" },
+  { name: "Editorial, Satire & Cartoons", section: "S1" },
+  // Section 3 Domains
+  { name: "Biology & Biochemistry", section: "S3" },
+  { name: "General & Physical Chemistry", section: "S3" },
+  { name: "Organic Chemistry", section: "S3" },
+  { name: "Physics & Quantitative Reasoning", section: "S3" }
+];
+
+const DEFAULT_QUESTIONS = [
+  // ===================== SECTION 1 =====================
+  // Literary Fiction & Prose
+  {
+    id: "s1-lit-1",
+    section: "S1",
+    discipline: "Literary Fiction & Prose",
+    skill: "Tone, Subtext & Inference",
+    tier: 1,
+    stimulus: "\"The committee congratulated itself warmly on the clarity of its new guidelines, which ran to four hundred pages and required three separate appendices simply to define the term 'expeditious'. Outside the oak-panelled chamber, the applicants who had arrived at dawn were still waiting on wooden benches for someone to stamp their initial intake forms.\"",
+    stem: "The narrator's attitude toward the committee is best described as:",
+    options: [
+      "ironic detachment highlighting institutional self-satisfaction",
+      "admiration for the committee's thoroughness and precision",
+      "outrage directed at the applicants' lack of preparation",
+      "nostalgia for simpler administrative procedures"
+    ],
+    answer: 0,
+    rationale: "Juxtaposing the committee's 'warm congratulations' on 'clarity' with a 400-page document needed to define 'expeditious' while applicants wait all day underscores bureaucratic irony without overt polemic."
+  },
+  {
+    id: "s1-lit-2",
+    section: "S1",
+    discipline: "Literary Fiction & Prose",
+    skill: "Tone, Subtext & Inference",
+    tier: 2,
+    stimulus: "\"Every Sunday, Arthur polished the silver trophies arranged along his mantelpiece—first the regional junior cup from 1978, then the runner-up medallion from the county open, and finally the engraved paperweight presented upon his retirement from the municipal water board. He never lingered over the paperweight, yet he always placed it dead centre, slightly ahead of the others, where the afternoon sun struck it first.\"",
+    stem: "What does Arthur's placement of the paperweight most strongly imply?",
+    options: [
+      "He seeks to validate a modest career by elevating its emblem above earlier athletic promise",
+      "He resents his former employer and wishes to remind himself of wasted decades",
+      "He values athletic achievement far more than professional recognition",
+      "He is unaware of the chronological order of his awards"
+    ],
+    answer: 0,
+    rationale: "Although Arthur 'never lingered' over the paperweight (suggesting emotional ambivalence or discomfort), positioning it dead centre in the sunlight reveals an active psychological need to foreground his lifelong working identity over youthful sports trophies."
+  },
+  {
+    id: "s1-lit-3",
+    section: "S1",
+    discipline: "Literary Fiction & Prose",
+    skill: "Tone, Subtext & Inference",
+    tier: 3,
+    stimulus: "\"Clara's apologies were architectural marvels: buttressed with context, vaulted with good intentions, and glazed with such disarming candour that the injured party frequently left the conversation feeling vaguely guilty for having felt hurt in the first place.\"",
+    stem: "The metaphor of 'architectural marvels' primarily serves to suggest that Clara's apologies are:",
+    options: [
+      "elaborately constructed instruments of self-exoneration rather than genuine contrition",
+      "fragile excuses that collapse under minimal scrutiny from others",
+      "enduring monuments to her deep empathy and emotional transparency",
+      "clumsy attempts to disguise her indifference behind technical jargon"
+    ],
+    answer: 0,
+    rationale: "Structural words ('buttressed', 'vaulted') depict an imposing defensive edifice whose effect is to invert blame onto the victim—demonstrating strategic deflection rather than genuine remorse or fragility."
+  },
+
+  // Poetry & Figurative Texts
+  {
+    id: "s1-poet-1",
+    section: "S1",
+    discipline: "Poetry & Figurative Texts",
+    skill: "Figurative & Poetic Synthesis",
+    tier: 1,
+    stimulus: "We measured out our lives in winter coal,\nAnd banked the embers tight against the draft;\nYet while we hoarded warmth to keep us whole,\nThe unlit rooms grew damp, and silence laughed.",
+    stem: "In the context of the stanza, 'banked the embers tight against the draft' figuratively represents:",
+    options: [
+      "cautious self-preservation that restricts emotional openness",
+      "reckless generosity that depletes vital resources",
+      "physical preparation for an imminent natural disaster",
+      "communal celebration during harsh economic times"
+    ],
+    answer: 0,
+    rationale: "'Hoarded warmth' and 'unlit rooms' link conserving fuel with emotional defensiveness: guarding oneself too tightly prevents connection, leaving the rest of life cold and isolated."
+  },
+  {
+    id: "s1-poet-2",
+    section: "S1",
+    discipline: "Poetry & Figurative Texts",
+    skill: "Figurative & Poetic Synthesis",
+    tier: 2,
+    stimulus: "The mapmaker draws borders with a steady nib,\nA clean black spine across the marshland's green;\nThe river, illiterate, ignores the script\nAnd drowns the ink each spring between.",
+    stem: "Calling the river 'illiterate' achieves which poetic effect?",
+    options: [
+      "It contrasts the indifferent persistence of nature with the artificial authority of human abstraction",
+      "It criticises environmental degradation caused by unchecked flooding",
+      "It suggests that scientific cartography is superior to folk geography",
+      "It portrays the river as chaotic and destructive toward human civilisation"
+    ],
+    answer: 0,
+    rationale: "Personifying the river as 'illiterate' playfully exposes the impotence of human symbols ('script', 'ink') against physical reality; nature does not rebel against borders—it simply cannot read them."
+  },
+  {
+    id: "s1-poet-3",
+    section: "S1",
+    discipline: "Poetry & Figurative Texts",
+    skill: "Figurative & Poetic Synthesis",
+    tier: 3,
+    stimulus: "Praise not the marble saint whose upturned gaze\nHas never blinked beneath a pigeon's weight;\nGive me the weathered gargoyle, jaw agape,\nWho swallows rain and spits it at the gate.",
+    stem: "The speaker's preference for the gargoyle over the marble saint rests on the view that:",
+    options: [
+      "active engagement with the messy realities of existence is more admirable than aloof purity",
+      "grotesque art possesses greater aesthetic permanence than classical sculpture",
+      "religious devotion requires outward defiance rather than quiet contemplation",
+      "functional architecture should completely replace ornamental iconography"
+    ],
+    answer: 0,
+    rationale: "The saint remains detached and passive ('never blinked'), whereas the gargoyle actively processes the elements ('swallows rain and spits it'), elevating functional resilience and worldly engagement over detached idealism."
+  },
+
+  // Philosophy & Ethics
+  {
+    id: "s1-phil-1",
+    section: "S1",
+    discipline: "Philosophy & Ethics",
+    skill: "Argument & Logical Structure",
+    tier: 1,
+    stimulus: "\"To argue that moral rules are merely cultural conventions because different societies disagree about them is like arguing that mathematics is arbitrary because different cultures use different numerals. Disagreement over application does not entail the non-existence of an objective standard.\"",
+    stem: "What is the primary function of the mathematics analogy in this passage?",
+    options: [
+      "To distinguish surface variation in expression from the underlying objectivity of a domain",
+      "To prove that ethical propositions can be solved using formal algebraic equations",
+      "To demonstrate that all cultures secretly hold identical moral beliefs",
+      "To argue that cultural traditions should be abolished in favour of universal laws"
+    ],
+    answer: 0,
+    rationale: "The author uses numerals vs. mathematical truth to illustrate that diverse cultural expressions (moral disagreement) do not logically disprove an underlying objective standard."
+  },
+  {
+    id: "s1-phil-2",
+    section: "S1",
+    discipline: "Philosophy & Ethics",
+    skill: "Argument & Logical Structure",
+    tier: 2,
+    stimulus: "\"Libertarian paternalism insists that policies can steer citizens toward healthier choices without restricting freedom, provided opting out remains easy. Yet when choice architecture exploits cognitive fatigue—placing defaults where busy people rarely look—formal liberty survives only as a legal fiction.\"",
+    stem: "Which of the following best captures the author's critique of libertarian paternalism?",
+    options: [
+      "Preserving a nominal right to opt out does not guarantee genuine autonomy when defaults exploit human cognitive limits",
+      "Governments have no legitimate interest in promoting public health outcomes",
+      "Citizens prefer mandatory regulations over subtle behavioural nudges",
+      "Cognitive fatigue prevents individuals from ever making rational decisions even without defaults"
+    ],
+    answer: 0,
+    rationale: "The author argues that if defaults rely on predictable human inattention ('cognitive fatigue'), freedom of choice exists merely on paper ('legal fiction') rather than in substantive practice."
+  },
+  {
+    id: "s1-phil-3",
+    section: "S1",
+    discipline: "Philosophy & Ethics",
+    skill: "Argument & Logical Structure",
+    tier: 3,
+    stimulus: "\"If forgiveness were strictly conditional upon full restitution, it would cease to be forgiveness and become mere commercial settlement. Conversely, if forgiveness demanded the erasure of moral memory, it would collapse into amnesia. Authentic forgiveness occupies the unstable space between remembering the debt and releasing the debtor.\"",
+    stem: "According to the passage, which scenario would fail to qualify as 'authentic forgiveness'?",
+    options: [
+      "A victim pardons an offender only after receiving complete financial and emotional compensation",
+      "A victim continues to acknowledge the gravity of a past betrayal while choosing not to seek retribution",
+      "A victim experiences internal tension while relinquishing resentment toward an unrepentant wrongdoer",
+      "A victim refuses to pretend that a harmful act was trivial while restoring civil relations"
+    ],
+    answer: 0,
+    rationale: "The passage explicitly defines pardon contingent upon full restitution as 'mere commercial settlement', disqualifying it from authentic forgiveness. Options B–D reflect the tension between memory and release."
+  },
+
+  // Social Sciences & History
+  {
+    id: "s1-soc-1",
+    section: "S1",
+    discipline: "Social Sciences & History",
+    skill: "Argument & Logical Structure",
+    tier: 1,
+    stimulus: "\"Early urban planners assumed that widening arterial roads would permanently eliminate traffic congestion. Instead, expanded road capacity lowered the immediate time-cost of driving, prompting commuters to abandon public transit and relocate farther from city centres—quickly restoring peak-hour gridlock at a larger geographical scale.\"",
+    stem: "The phenomenon described in the passage is best summarised as:",
+    options: [
+      "supply-induced demand offsetting infrastructure expansion",
+      "declining population density reducing transit viability",
+      "irrational commuter preference for private vehicles regardless of cost",
+      "inadequate maintenance of existing arterial highways"
+    ],
+    answer: 0,
+    rationale: "Increasing supply (road capacity) temporarily lowers travel time, which induces additional demand (mode shift and urban sprawl) until congestion equilibrates."
+  },
+  {
+    id: "s1-soc-2",
+    section: "S1",
+    discipline: "Social Sciences & History",
+    skill: "Tone, Subtext & Inference",
+    tier: 2,
+    stimulus: "\"Historians who treat nineteenth-century factory inspection reports as transparent windows into working-class life overlook a crucial filter: inspectors recorded what Parliament had empowered them to measure. Hours worked and machinery guards were tabulated to the decimal; the quiet erosion of domestic craft autonomy left no column in the ledger.\"",
+    stem: "The author cautions historians against:",
+    options: [
+      "mistaking the administrative priorities of archival sources for the totality of lived experience",
+      "doubting the numerical accuracy of nineteenth-century parliamentary statistics",
+      "assuming that factory legislation had any measurable effect on workplace safety",
+      "relying on personal diaries rather than official government inquiries"
+    ],
+    answer: 0,
+    rationale: "The passage notes that official statistics accurately reflect what the state chose to track, but warns against treating those selected metrics as a complete account of workers' lives."
+  },
+  {
+    id: "s1-soc-3",
+    section: "S1",
+    discipline: "Social Sciences & History",
+    skill: "Argument & Logical Structure",
+    tier: 3,
+    stimulus: "\"When a metric becomes an explicit target for institutional funding, actors inevitably optimise for the indicator rather than the underlying social good it was designed to proxy. Paradoxically, the more precisely an agency audits compliance, the less informative the resulting data become about actual performance.\"",
+    stem: "Why does increased audit precision reduce the informativeness of the data, according to the passage?",
+    options: [
+      "Strict enforcement incentivises strategic compliance that decouples the metric from the genuine outcome",
+      "Auditors lack the statistical training required to interpret granular datasets",
+      "Institutional funding decreases whenever performance indicators improve",
+      "Proxies are inherently impossible to quantify in complex social systems"
+    ],
+    answer: 0,
+    rationale: "This articulates Goodhart's Law: high-stakes auditing drives institutions to game or optimise specifically for the measured proxy, severing its correlation with true performance."
+  },
+
+  // Editorial, Satire & Cartoons
+  {
+    id: "s1-sat-1",
+    section: "S1",
+    discipline: "Editorial, Satire & Cartoons",
+    skill: "Tone, Subtext & Inference",
+    tier: 1,
+    stimulus: "A cartoon shows a tech CEO standing atop a mountain of discarded smartphones, speaking into a megaphone: 'Our latest model is 100% recyclable—and rendered obsolete just in time for next autumn's keynote!'",
+    stem: "The cartoonist's primary target of satire is:",
+    options: [
+      "corporate environmental branding that masks planned obsolescence",
+      "consumers' reluctance to adopt newer communication technologies",
+      "the technical impossibility of recycling electronic components",
+      "public indifference to product launch announcements"
+    ],
+    answer: 0,
+    rationale: "The visual contrast between the mountain of e-waste and the boast of '100% recyclable' paired with annual obsolescence mocks superficial corporate sustainability claims."
+  },
+  {
+    id: "s1-sat-2",
+    section: "S1",
+    discipline: "Editorial, Satire & Cartoons",
+    skill: "Tone, Subtext & Inference",
+    tier: 2,
+    stimulus: "\"In an era of unprecedented transparency, our department is proud to announce the formation of a Transparency Oversight Subcommittee, whose deliberations will remain strictly confidential so as not to prejudice public confidence.\"",
+    stem: "The humour in this statement arises primarily from:",
+    options: [
+      "a self-contradictory justification that subverts the stated goal of openness",
+      "an exaggeration of the time required to establish government committees",
+      "a misunderstanding of how public confidence is legally defined",
+      "the contrast between departmental budgets and administrative efficiency"
+    ],
+    answer: 0,
+    rationale: "Keeping a 'Transparency Oversight Subcommittee' secret in order to protect public trust in transparency is a direct pragmatic contradiction."
+  },
+  {
+    id: "s1-sat-3",
+    section: "S1",
+    discipline: "Editorial, Satire & Cartoons",
+    skill: "Tone, Subtext & Inference",
+    tier: 3,
+    stimulus: "\"We do not censor dissent; we simply curate a frictionless consensus by algorithmically demoting queries that might induce cognitive discomfort in our valued subscribers.\"",
+    stem: "Which euphemistic strategy is satirised in the speaker's phrasing?",
+    options: [
+      "Reframing ideological suppression as user-centred wellness and convenience",
+      "Defending free speech by encouraging vigorous public debate",
+      "Blaming technical glitches for the accidental removal of unpopular opinions",
+      "Justifying subscription price increases through improved customer service"
+    ],
+    answer: 0,
+    rationale: "Phrases like 'curate a frictionless consensus' and preventing 'cognitive discomfort' dress up algorithmic suppression in the benign therapeutic language of user care."
+  },
+
+  // ===================== SECTION 3 =====================
+  // Biology & Biochemistry
+  {
+    id: "s3-bio-1",
+    section: "S3",
+    discipline: "Biology & Biochemistry",
+    skill: "Mechanistic & Pathway Deduction",
+    tier: 1,
+    stimulus: "In a linear metabolic pathway A → B → C → D, Enzyme 1 catalyses A → B, Enzyme 2 catalyses B → C, and Enzyme 3 catalyses C → D. End-product D acts as an allosteric inhibitor of Enzyme 1. A mutant cell line expresses a constitutively active form of Enzyme 1 that is insensitive to inhibition by D, while Enzymes 2 and 3 remain wild-type and unsaturated.",
+    stem: "Compared with wild-type cells under identical substrate supply, the mutant cell line will most likely exhibit:",
+    options: [
+      "markedly elevated intracellular concentrations of D and intermediates B and C",
+      "accumulation of substrate A and depletion of end-product D",
+      "normal levels of D due to feedback inhibition of Enzyme 2",
+      "complete arrest of the pathway at intermediate B"
+    ],
+    answer: 0,
+    rationale: "Loss of allosteric feedback inhibition on Enzyme 1 removes the rate-limiting brake on flux from A → B. Because Enzymes 2 and 3 are unsaturated, increased flux continues through B and C to overproduce D."
+  },
+  {
+    id: "s3-bio-2",
+    section: "S3",
+    discipline: "Biology & Biochemistry",
+    skill: "Experimental Design & Variables",
+    tier: 2,
+    stimulus: "Researchers measure oxygen consumption rate (OCR) in isolated mitochondria supplied with pyruvate, malate, and inorganic phosphate (Pi):\n• Time 0 min: Baseline OCR = 40 nmol O₂/min\n• Time 2 min (add ADP): OCR rises to 180 nmol O₂/min\n• Time 5 min (add Compound X): OCR drops to 42 nmol O₂/min\n• Time 8 min (add DNP, a protonophore that shuttles H⁺ across the inner mitochondrial membrane): OCR jumps to 210 nmol O₂/min",
+    stem: "Based on these data, Compound X most likely acts by:",
+    options: [
+      "inhibiting ATP synthase (Complex V)",
+      "blocking Complex I (NADH dehydrogenase)",
+      "inhibiting cytochrome c oxidase (Complex IV)",
+      "depleting mitochondrial matrix NADH"
+    ],
+    answer: 0,
+    rationale: "Adding ADP stimulates coupled respiration (State 3). Compound X halts ADP-stimulated OCR back to State 4 baseline, showing coupling is intact. Adding DNP collapses the proton gradient and restores maximal electron transport—proving the electron transport chain (Complexes I–IV) is functional and Compound X blocks ATP synthase (like oligomycin)."
+  },
+  {
+    id: "s3-bio-3",
+    section: "S3",
+    discipline: "Biology & Biochemistry",
+    skill: "Quantitative & Graphical Modelling",
+    tier: 3,
+    stimulus: "In an autosomal recessive disorder affecting 1 in 10,000 individuals in a population in Hardy-Weinberg equilibrium, a new molecular screening test has 100% sensitivity and 99% specificity for detecting heterozygous carriers (who are phenotypically unaffected).",
+    stem: "If an unaffected individual from this general population tests positive on the carrier screen, what is the approximate probability that they are truly a carrier?",
+    options: [
+      "67%",
+      "99%",
+      "50%",
+      "2%"
+    ],
+    answer: 0,
+    rationale: "Disease prevalence q² = 1/10,000 ⇒ q = 0.01, p = 0.99. Carrier frequency 2pq = 2(0.99)(0.01) ≈ 0.0198 (~2%). Non-carriers p² ≈ 0.98. Out of 10,000 unaffected people: ~200 are true carriers (all 200 test positive, 100% sens), while 1% of 9,800 non-carriers = 98 test false positive (99% spec). PPV = 200 / (200 + 98) = 200/298 ≈ 67.1%."
+  },
+
+  // General & Physical Chemistry
+  {
+    id: "s3-chem-1",
+    section: "S3",
+    discipline: "General & Physical Chemistry",
+    skill: "Quantitative & Graphical Modelling",
+    tier: 1,
+    stimulus: "A weak monoprotic acid HA has a dissociation constant Ka = 1.0 × 10⁻⁵ at 25°C. A buffer solution is prepared by mixing 0.20 mol of HA and 0.020 mol of its sodium salt NaA in enough water to make 1.0 L of solution.",
+    stem: "What is the pH of this buffer solution?",
+    options: [
+      "4.0",
+      "5.0",
+      "6.0",
+      "3.0"
+    ],
+    answer: 0,
+    rationale: "pKa = −log₁₀(1.0 × 10⁻⁵) = 5.0. Using Henderson-Hasselbalch: pH = pKa + log₁₀([A⁻]/[HA]) = 5.0 + log₁₀(0.020 / 0.20) = 5.0 + log₁₀(0.1) = 5.0 − 1.0 = 4.0."
+  },
+  {
+    id: "s3-chem-2",
+    section: "S3",
+    discipline: "General & Physical Chemistry",
+    skill: "Mechanistic & Pathway Deduction",
+    tier: 2,
+    stimulus: "Consider the gas-phase reversible reaction:\n2 NO₂(g) ⇌ N₂O₄(g)    ΔH° = −57.2 kJ/mol\nNO₂ is a reddish-brown gas, whereas N₂O₄ is colourless. A sealed glass bulb containing an equilibrium mixture at 298 K is submerged in an ice-water bath at 273 K at constant volume.",
+    stem: "As the system re-establishes equilibrium at 273 K, which of the following occurs?",
+    options: [
+      "The brown colour fades, total gas pressure decreases, and Keq increases",
+      "The brown colour intensifies, total gas pressure increases, and Keq decreases",
+      "The brown colour fades, total gas pressure remains unchanged, and Keq stays constant",
+      "The brown colour intensifies, total gas pressure decreases, and Keq increases"
+    ],
+    answer: 0,
+    rationale: "The forward dimerisation is exothermic (ΔH° < 0). Cooling shifts equilibrium toward products (N₂O₄), increasing Keq, fading the brown NO₂ colour, and reducing total moles of gas (2 mol → 1 mol), which lowers pressure alongside lower T."
+  },
+  {
+    id: "s3-chem-3",
+    section: "S3",
+    discipline: "General & Physical Chemistry",
+    skill: "Quantitative & Graphical Modelling",
+    tier: 3,
+    stimulus: "For the reaction 2 X(g) + Y(g) → Z(g), initial rate experiments at 300 K yield:\n• Run 1: [X]₀ = 0.10 M, [Y]₀ = 0.10 M → Rate = 2.0 × 10⁻³ M/s\n• Run 2: [X]₀ = 0.20 M, [Y]₀ = 0.10 M → Rate = 8.0 × 10⁻³ M/s\n• Run 3: [X]₀ = 0.20 M, [Y]₀ = 0.30 M → Rate = 8.0 × 10⁻³ M/s",
+    stem: "What is the initial rate (in M/s) when [X]₀ = 0.30 M and [Y]₀ = 0.40 M at 300 K?",
+    options: [
+      "1.8 × 10⁻²",
+      "6.0 × 10⁻³",
+      "7.2 × 10⁻²",
+      "2.4 × 10⁻²"
+    ],
+    answer: 0,
+    rationale: "Doubling [X] (Run 1 → 2) quadruples the rate ⇒ 2nd order in X. Tripling [Y] (Run 2 → 3) leaves rate unchanged ⇒ 0th order in Y. Rate = k[X]². From Run 1: k = (2.0 × 10⁻³)/(0.10)² = 0.20 M⁻¹s⁻¹. For [X] = 0.30 M: Rate = 0.20 × (0.30)² = 0.20 × 0.09 = 0.018 = 1.8 × 10⁻² M/s."
+  },
+
+  // Organic Chemistry
+  {
+    id: "s3-org-1",
+    section: "S3",
+    discipline: "Organic Chemistry",
+    skill: "Mechanistic & Pathway Deduction",
+    tier: 1,
+    stimulus: "Optically pure (R)-2-bromobutane is dissolved in aqueous ethanol (a polar protic solvent) in the absence of strong base, undergoing solvolysis to form 2-butanol.",
+    stem: "Which stereochemical outcome is predominantly observed for the 2-butanol product?",
+    options: [
+      "A racemic mixture (with slight excess of inversion) due to a planar carbocation intermediate",
+      "100% retention of the (R)-configuration",
+      "100% inversion to pure (S)-2-butanol via concerted backside attack",
+      "Exclusive formation of 1-butanol via primary carbocation rearrangement"
+    ],
+    answer: 0,
+    rationale: "A secondary alkyl halide in a polar protic solvent without strong nucleophile undergoes SN1 solvolysis via an sp²-hybridised planar carbocation, allowing nucleophilic attack from both faces to produce racemisation (often with slight net inversion from ion-pair shielding)."
+  },
+  {
+    id: "s3-org-2",
+    section: "S3",
+    discipline: "Organic Chemistry",
+    skill: "Mechanistic & Pathway Deduction",
+    tier: 2,
+    stimulus: "An unknown organic compound has molecular formula C₄H₈O₂. Its infrared (IR) spectrum shows a strong sharp absorption at 1740 cm⁻¹ and no broad absorption between 2500 and 3500 cm⁻¹. Its ¹H NMR spectrum consists of three signals:\n• δ 1.25 ppm (triplet, 3H)\n• δ 2.04 ppm (singlet, 3H)\n• δ 4.12 ppm (quartet
