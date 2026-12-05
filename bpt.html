@@ -59,6 +59,7 @@
   .btn-dark { background: #0f172a; color: #ffffff; }
   .btn-white { background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; }
   .btn-blue { background: #0284c7; color: #ffffff; }
+  .btn-gemini { background: linear-gradient(135deg, #2563eb, #9333ea); color: #ffffff; }
 
   /* Stats Bar */
   .stats-grid {
@@ -98,7 +99,7 @@
     margin-bottom: 5px;
     text-transform: uppercase;
   }
-  select, input[type="text"], textarea {
+  select, input[type="text"], input[type="password"], textarea {
     width: 100%;
     padding: 9px 12px;
     border-radius: 8px;
@@ -259,7 +260,7 @@
     font-size: 0.84rem;
   }
 
-  /* Rationale & SRS Rating */
+  /* Rationale & Gemini Tutor */
   .rationale-box {
     display: none;
     border-top: 1px solid var(--border);
@@ -283,6 +284,85 @@
     font-size: 0.94rem;
     margin-bottom: 16px;
   }
+
+  /* Gemini Tutor Box */
+  .gemini-tutor-box {
+    background: #f5f3ff;
+    border: 1.5px solid #c4b5fd;
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .gemini-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .gemini-title {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: #4c1d95;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .gemini-quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .gemini-chip {
+    background: #ffffff;
+    border: 1px solid #ddd6fe;
+    color: #5b21b6;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .gemini-chip:hover {
+    background: #ede9fe;
+  }
+  .gemini-chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 320px;
+    overflow-y: auto;
+    margin-bottom: 10px;
+  }
+  .chat-msg {
+    padding: 10px 13px;
+    border-radius: 9px;
+    font-size: 0.9rem;
+    white-space: pre-wrap;
+  }
+  .chat-user {
+    background: #ede9fe;
+    color: #3b0764;
+    align-self: flex-end;
+    max-width: 85%;
+    font-weight: 500;
+  }
+  .chat-ai {
+    background: #ffffff;
+    border: 1px solid #ddd6fe;
+    color: #1e293b;
+    align-self: flex-start;
+    max-width: 95%;
+  }
+  .gemini-input-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* SRS Rating */
   .srs-bar {
     display: flex;
     flex-wrap: wrap;
@@ -451,6 +531,7 @@
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
       <button class="btn btn-white" onclick="toggleOverview()">&#128202; Syllabus &amp; Tiers</button>
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
+      <button class="btn btn-white" onclick="openGeminiKeyModal()">&#10024; Gemini API Settings</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">&#128196; Export Progress PDF</button>
     </div>
 
@@ -460,6 +541,32 @@
 
   <!-- Main Question Card -->
   <div class="q-card" id="question-container"></div>
+</div>
+
+<!-- Gemini API Key Modal -->
+<div class="modal-backdrop no-print" id="gemini-key-modal">
+  <div class="modal" style="max-width:520px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2>&#10024; Gemini Tutor Setup</h2>
+      <button class="btn btn-white" onclick="closeGeminiKeyModal()">&#10005;</button>
+    </div>
+    <p style="font-size:0.9rem;color:var(--muted);margin-top:0;">
+      Enter a free <strong>Google AI Studio API Key</strong> to chat with Gemini directly inside each MCQ explanation. Your key is stored locally in your browser only.
+    </p>
+    <div class="form-grid">
+      <div>
+        <label>Gemini API Key (AIza...)</label>
+        <input type="password" id="gemini-api-key-input" placeholder="Paste your Google AI Studio API key here...">
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn btn-white" onclick="clearGeminiKey()">Remove Key</button>
+        <button class="btn btn-gemini" onclick="saveGeminiKey()">Save Key</button>
+      </div>
+      <div style="font-size:0.8rem;color:var(--muted);background:#f8fafc;padding:10px;border-radius:8px;border:1px solid var(--border);">
+        Don't have an API key? You can still use the <strong>"Copy &amp; Open in Gemini Web"</strong> button under every explanation with zero setup.
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Add / Import Modal -->
@@ -852,6 +959,7 @@ let studyMode = "due";
 let queue = [];
 let currentIndex = 0;
 let answeredCurrent = false;
+let geminiHistory = [];
 
 function loadState() {
   const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
@@ -950,6 +1058,7 @@ function buildQueue() {
   queue = filtered;
   currentIndex = 0;
   answeredCurrent = false;
+  geminiHistory = [];
 }
 
 function resetQueueAndRender() {
@@ -1012,6 +1121,7 @@ function selectDisciplineFromTile(disc) {
 }
 
 function renderCurrentQuestion() {
+  geminiHistory = [];
   const container = document.getElementById("question-container");
   if (queue.length === 0) {
     container.innerHTML = `
@@ -1067,6 +1177,32 @@ function renderCurrentQuestion() {
       <div class="rationale-text">
         <strong>RACP Knowledge Guide Rationale:</strong><br>${q.rationale}
       </div>
+
+      <!-- Gemini Tutor Integration -->
+      <div class="gemini-tutor-box">
+        <div class="gemini-header">
+          <div class="gemini-title">&#10024; Ask Gemini Tutor about this explanation</div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-white" style="padding:5px 10px;font-size:0.78rem;" onclick="openGeminiKeyModal()">API Key</button>
+            <button class="btn btn-gemini" style="padding:5px 10px;font-size:0.78rem;" onclick="copyAndOpenGeminiWeb()">Copy &amp; Open in Gemini Web &#8599;</button>
+          </div>
+        </div>
+
+        <div class="gemini-quick-chips">
+          <button class="gemini-chip" onclick="askQuickGemini('Why are the other three options wrong in this RACP scenario?')">Why are the distractors wrong?</button>
+          <button class="gemini-chip" onclick="askQuickGemini('Explain the underlying pathophysiology step-by-step.')">Break down pathophysiology</button>
+          <button class="gemini-chip" onclick="askQuickGemini('What are the high-yield RACP DWE exam traps for this topic?')">RACP exam traps</button>
+          <button class="gemini-chip" onclick="askQuickGemini('Give me a 1-sentence memory hook to remember this.')">Memory hook</button>
+        </div>
+
+        <div class="gemini-chat-log" id="gemini-chat-log"></div>
+
+        <div class="gemini-input-row">
+          <input type="text" id="gemini-question-input" placeholder="Ask a follow-up question about this explanation..." onkeydown="if(event.key==='Enter') sendGeminiQuestion()">
+          <button class="btn btn-gemini" onclick="sendGeminiQuestion()">Ask</button>
+        </div>
+      </div>
+
       <div class="srs-bar">
         <div>
           <strong>Spaced Repetition Rating:</strong>
@@ -1125,6 +1261,119 @@ function selectOption(chosenIdx) {
   renderOverview();
 
   document.getElementById("rationale-box").classList.add("visible");
+}
+
+/* Gemini Tutor Logic */
+function buildQuestionContextPrompt(userFollowUp) {
+  const q = queue[currentIndex];
+  const p = progress[q.id] || {};
+  const userChoice = p.lastUserOption !== undefined
+    ? `${String.fromCharCode(65 + p.lastUserOption)}. ${q.options[p.lastUserOption]}`
+    : "Not recorded";
+  const correctChoice = `${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}`;
+
+  return `You are an expert RACP Basic Training (Adult Internal Medicine) medical educator in Australia/New Zealand. Answer concisely, accurately, and using Australian/NZ clinical guidelines (eTG, RACP Knowledge Guides) where relevant.
+
+MCQ Context:
+- Discipline: ${q.discipline} (${q.science}, Tier ${q.tier})
+- Question Stem: ${q.stem}
+- Options:
+  A. ${q.options[0]}
+  B. ${q.options[1]}
+  C. ${q.options[2]}
+  D. ${q.options[3]}
+- Candidate Selected: ${userChoice}
+- Correct Answer: ${correctChoice}
+- Provided Rationale: ${q.rationale}
+
+Candidate's Follow-up Question: ${userFollowUp}`;
+}
+
+function askQuickGemini(promptText) {
+  document.getElementById("gemini-question-input").value = promptText;
+  sendGeminiQuestion();
+}
+
+function appendChatBubble(role, text) {
+  const log = document.getElementById("gemini-chat-log");
+  const div = document.createElement("div");
+  div.className = `chat-msg ${role === "user" ? "chat-user" : "chat-ai"}`;
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+async function sendGeminiQuestion() {
+  const input = document.getElementById("gemini-question-input");
+  const userQ = input.value.trim();
+  if (!userQ) return;
+
+  const apiKey = localStorage.getItem("racp_gemini_api_key");
+  if (!apiKey) {
+    appendChatBubble("user", userQ);
+    input.value = "";
+    appendChatBubble("ai", "No Gemini API key saved yet. Click 'API Key' above to paste a free Google AI Studio key for in-page answers, or click 'Copy & Open in Gemini Web' to paste this question directly into gemini.google.com.");
+    return;
+  }
+
+  input.value = "";
+  appendChatBubble("user", userQ);
+  const loadingBubble = appendChatBubble("ai", "Thinking...");
+
+  const fullPrompt = buildQuestionContextPrompt(userQ);
+  geminiHistory.push({ role: "user", parts: [{ text: fullPrompt }] });
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: geminiHistory })
+      }
+    );
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error?.message || "API request failed");
+    }
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
+    geminiHistory.push({ role: "model", parts: [{ text: reply }] });
+    loadingBubble.textContent = reply;
+  } catch (err) {
+    geminiHistory.pop();
+    loadingBubble.textContent = `Error: ${err.message}. Check your API key in Gemini API Settings.`;
+  }
+}
+
+function copyAndOpenGeminiWeb() {
+  const inputVal = document.getElementById("gemini-question-input").value.trim();
+  const questionText = inputVal || "Can you explain this RACP MCQ in more detail, including why the distractors are incorrect and any key Australian clinical guideline nuances?";
+  const fullPrompt = buildQuestionContextPrompt(questionText);
+
+  navigator.clipboard.writeText(fullPrompt).then(() => {
+    window.open("https://gemini.google.com/app", "_blank");
+  }).catch(() => {
+    window.open("https://gemini.google.com/app", "_blank");
+  });
+}
+
+function openGeminiKeyModal() {
+  document.getElementById("gemini-api-key-input").value = localStorage.getItem("racp_gemini_api_key") || "";
+  document.getElementById("gemini-key-modal").classList.add("open");
+}
+function closeGeminiKeyModal() {
+  document.getElementById("gemini-key-modal").classList.remove("open");
+}
+function saveGeminiKey() {
+  const val = document.getElementById("gemini-api-key-input").value.trim();
+  if (val) localStorage.setItem("racp_gemini_api_key", val);
+  closeGeminiKeyModal();
+}
+function clearGeminiKey() {
+  localStorage.removeItem("racp_gemini_api_key");
+  document.getElementById("gemini-api-key-input").value = "";
+  closeGeminiKeyModal();
 }
 
 function rateSRS(quality) {
