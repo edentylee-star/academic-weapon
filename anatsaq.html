@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RACP Anatomy Short Answer Questions</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    max-width: 1100px;
+    margin: 50px auto;
+    padding: 0 30px;
+    line-height: 1.5;
+    color: #2c3e50;
+    background-color: #FFFFFF;
+  }
+
+  /* Header matching compare.html, wordcount.html & anatomy.html */
+  header {
+    background: #B4E3F8;
+    padding: 30px 40px;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    margin-bottom: 25px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+  }
+  header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+  }
+  header p {
+    margin: 0;
+  }
+
+  /* Buttons matching site style */
+  button {
+    background-color: #F7B5DA;
+    color: #2c3e50;
+    border: none;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: bold;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.2s;
+  }
+  button:hover {
+    background-color: #f39ac9;
+  }
+  button.secondary {
+    background-color: #e8eef3;
+    color: #2c3e50;
+  }
+  button.secondary:hover {
+    background-color: #d5e0e8;
+  }
+  button.active-tab {
+    background-color: #2980b9;
+    color: #ffffff;
+  }
+  button.sm {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+
+  .box {
+    background: #f9fbfc;
+    border: 2px solid #D4E6F1;
+    border-radius: 8px;
+    padding: 22px;
+    margin-bottom: 20px;
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    background: #ffffff;
+    border: 2px solid #D4E6F1;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+  }
+  .filter-bar select {
+    width: auto;
+    min-width: 210px;
+    margin-bottom: 0;
+    padding: 7px 10px;
+  }
+
+  /* Inputs */
+  label {
+    display: block;
+    font-weight: bold;
+    font-size: 13px;
+    margin-bottom: 5px;
+  }
+  input[type="text"], input[type="password"], textarea, select {
+    width: 100%;
+    padding: 10px;
+    border: 2px solid #D4E6F1;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 14px;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+    background: #fff;
+  }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: #2980b9;
+  }
+
+  /* Tags */
+  .tag-region {
+    display: inline-block;
+    background: #B4E3F8;
+    color: #2c3e50;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  .tag-topic {
+    display: inline-block;
+    background: #F7B5DA;
+    color: #2c3e50;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  .tag-syllabus {
+    display: inline-block;
+    background: #e8eef3;
+    color: #2c3e50;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+  }
+  .tag-done {
+    display: inline-block;
+    background: #dcfce7;
+    color: #166534;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+  }
+
+  /* Question & Answer */
+  .question-card {
+    background: #ffffff;
+    border: 2px solid #B4E3F8;
+    border-radius: 8px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .question-text {
+    font-size: 17px;
+    font-weight: bold;
+    margin: 10px 0 0 0;
+  }
+
+  .answer-box {
+    display: none;
+    background: #ffffff;
+    border-left: 4px solid #28a745;
+    border-top: 1px solid #D4E6F1;
+    border-right: 1px solid #D4E6F1;
+    border-bottom: 1px solid #D4E6F1;
+    padding: 16px;
+    border-radius: 6px;
+    margin-top: 16px;
+    white-space: pre-line;
+  }
+  .answer-box.visible {
+    display: block;
+  }
+
+  /* Running Feed Card */
+  .feed-card {
+    background: #ffffff;
+    border: 2px solid #D4E6F1;
+    border-radius: 8px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .feed-answer {
+    display: none;
+    margin-top: 12px;
+    padding: 14px;
+    background: #f9fbfc;
+    border-left: 4px solid #28a745;
+    border-radius: 4px;
+    white-space: pre-line;
+  }
+  .feed-answer.visible {
+    display: block;
+  }
+
+  /* Gemini Tutor Panel at Bottom of Solution */
+  .gemini-box {
+    margin-top: 18px;
+    background: #f9fbfc;
+    border: 2px solid #D4E6F1;
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .gemini-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .chip {
+    background: #ffffff;
+    border: 1.5px solid #B4E3F8;
+    color: #2c3e50;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .chip:hover {
+    background: #eef8fe;
+    border-color: #2980b9;
+  }
+  .chat-log {
+    max-height: 280px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .chat-msg {
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    white-space: pre-line;
+  }
+  .chat-msg.user {
+    background: #eef8fe;
+    border: 1px solid #B4E3F8;
+    align-self: flex-end;
+    max-width: 85%;
+  }
+  .chat-msg.ai {
+    background: #ffffff;
+    border: 1px solid #D4E6F1;
+    align-self: flex-start;
+    max-width: 95%;
+  }
+  .api-drawer {
+    display: none;
+    background: #ffffff;
+    border: 1.5px solid #F7B5DA;
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .api-drawer.open {
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>RACP Anatomy Short Answer Questions</h1>
+      <p>Continuous, endless running bank of anatomy SAQs blueprinted to the RACP Basic Training Curriculum, tagged by body part.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="secondary" onclick="toggleApiDrawer()">Gemini API Key</button>
+      <button onclick="switchTab('add')">+ Add SAQ</button>
+    </div>
+  </header>
+
+  <!-- Optional API Key Drawer -->
+  <div id="api-drawer" class="api-drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <strong>Gemini In-Page Chat &amp; Endless Question Generator Settings</strong>
+      <button class="secondary sm" onclick="toggleApiDrawer()">&#10005;</button>
+    </div>
+    <p style="font-size:13px;color:#5d6d7e;margin:0 0 8px 0;">
+      Paste a free Google AI Studio API key to chat directly inside this page AND auto-generate endless new RACP-aligned anatomy SAQs on demand, or leave blank and use <strong>Copy &amp; Open in Gemini Web</strong>.
+    </p>
+    <div style="display:flex;gap:8px;">
+      <input type="password" id="gemini-api-key" placeholder="AIzaSy..." style="margin-bottom:0;">
+      <button onclick="saveApiKey()">Save Key</button>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <button id="tab-study" class="active-tab" onclick="switchTab('study')">Single Card Mode (<span id="queue-count">0</span>)</button>
+    <button id="tab-feed" class="secondary" onclick="switchTab('feed')">Endless Running List (<span id="feed-count">0</span>)</button>
+    <button id="tab-add" class="secondary" onclick="switchTab('add')">+ Add New SAQ</button>
+    <button class="secondary sm" style="margin-left:auto;" onclick="resetToDefaultRACP()">Restore RACP Bank (32)</button>
+  </div>
+
+  <!-- SINGLE CARD ACTIVE RECALL VIEW -->
+  <div id="view-study" class="box">
+    <div class="filter-bar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <label for="region-filter" style="margin:0;">Body Part:</label>
+        <select id="region-filter" onchange="applyFilter(true)">
+          <option value="ALL">All Body Parts</option>
+        </select>
+      </div>
+      <button class="secondary sm" onclick="shuffleQueue()">Shuffle</button>
+      <button class="sm" onclick="generateMoreWithGemini('study')" id="gen-btn-study">+ Generate More RACP SAQs</button>
+      <span id="card-counter" style="margin-left:auto;font-size:13px;font-weight:bold;color:#2980b9;">Question 0 of 0</span>
+    </div>
+
+    <div id="empty-state" style="display:none;text-align:center;padding:30px;">
+      <p>No SAQs match the selected body part filter.</p>
+      <button onclick="switchTab('add')">+ Add SAQ</button>
+    </div>
+
+    <div id="study-workspace">
+      <div class="question-card">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <span class="tag-region" id="q-region">Body Part</span>
+            <span class="tag-topic" id="q-subtag" style="display:none;">Sub-region</span>
+            <span class="tag-syllabus" id="q-syllabus" style="display:none;">RACP Syllabus</span>
+            <span class="tag-done" id="q-completed-badge" style="display:none;">Completed &#10003;</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="secondary sm" onclick="prevQuestion()">&larr; Prev</button>
+            <button class="sm" onclick="nextQuestion()">Next (Continuous) &rarr;</button>
+          </div>
+        </div>
+        <p class="question-text" id="q-prompt">Question prompt appears here.</p>
+      </div>
+
+      <label for="user-attempt">Your Short Answer (Active Recall)</label>
+      <textarea id="user-attempt" rows="5" placeholder="Write your structured anatomical answer (boundaries, course, relations, blood/nerve supply, clinical correlation) before checking the model answer..."></textarea>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button onclick="revealModelAnswer()">Check Model Answer</button>
+        <button class="secondary" onclick="nextQuestion()">Skip / Next &rarr;</button>
+      </div>
+
+      <!-- MODEL ANSWER + GEMINI FOLLOW-UP -->
+      <div id="solution-section" class="answer-box">
+        <strong>Model Answer:</strong>
+        <div id="q-model-answer" style="margin-top:8px;"></div>
+
+        <!-- Gemini Integration at the Bottom of Solution -->
+        <div class="gemini-box">
+          <div class="gemini-header">
+            <strong>Ask Gemini about this question &amp; answer</strong>
+            <button class="secondary sm" onclick="copyAndOpenGemini()">Copy &amp; Open in Gemini Web &#8599;</button>
+          </div>
+
+          <div class="chip-row">
+            <button type="button" class="chip" onclick="sendQuickPrompt('Explain the anatomical relations and RACP clinical correlations for this structure.')">Clinical correlations &amp; relations</button>
+            <button type="button" class="chip" onclick="sendQuickPrompt('Give me a concise memory hook or schematic breakdown to remember this easily.')">Memory hook</button>
+            <button type="button" class="chip" onclick="sendQuickPrompt('Compare my written attempt against the model answer and tell me what I missed.')">Grade my written attempt</button>
+            <button type="button" class="chip" onclick="sendQuickPrompt('Quiz me with one harder RACP-style follow-up SAQ on this exact anatomical structure.')">Follow-up question</button>
+          </div>
+
+          <div id="gemini-chat-log" class="chat-log"></div>
+
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="gemini-input" placeholder="Ask a follow-up question (e.g., What happens if this nerve/artery is injured?)..." style="margin-bottom:0;" onkeydown="if(event.key==='Enter') askGemini()">
+            <button onclick="askGemini()">Ask</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENDLESS RUNNING LIST VIEW -->
+  <div id="view-feed" class="box" style="display:none;">
+    <div class="filter-bar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <label for="feed-region-filter" style="margin:0;">Body Part:</label>
+        <select id="feed-region-filter" onchange="renderRunningFeed()">
+          <option value="ALL">All Body Parts</option>
+        </select>
+      </div>
+      <button class="secondary sm" onclick="toggleAllFeedAnswers(true)">Expand All Answers</button>
+      <button class="secondary sm" onclick="toggleAllFeedAnswers(false)">Collapse All</button>
+      <button class="sm" style="margin-left:auto;" onclick="generateMoreWithGemini('feed')" id="gen-btn-feed">+ Generate 5 More RACP SAQs</button>
+    </div>
+
+    <div id="running-feed-list"></div>
+
+    <div style="text-align:center;padding:18px;border-top:2px dashed #D4E6F1;margin-top:16px;">
+      <p style="font-size:13px;color:#5d6d7e;margin:0 0 10px 0;">Want even more RACP-aligned anatomy short-answer questions appended to this running list?</p>
+      <button onclick="generateMoreWithGemini('feed')">+ Load 5 More RACP Anatomy SAQs (Endless Mode)</button>
+    </div>
+  </div>
+
+  <!-- ADD NEW SAQ VIEW -->
+  <div id="view-add" class="box" style="display:none;">
+    <h3 style="margin-top:0;">Add Anatomy Short Answer Question</h3>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+      <div>
+        <label for="new-region">Body Part / Region Tag</label>
+        <input type="text" id="new-region" list="body-part-list" placeholder="e.g., Head & Neck">
+      </div>
+      <div>
+        <label for="new-subtag">Specific Structure / Sub-tag</label>
+        <input type="text" id="new-subtag" placeholder="e.g., Carotid Triangle">
+      </div>
+      <div>
+        <label for="new-syllabus">RACP Syllabus Link (Optional)</label>
+        <input type="text" id="new-syllabus" placeholder="e.g., Theme 2.3.8 / Neurology">
+      </div>
+    </div>
+
+    <datalist id="body-part-list">
+      <option value="Head & Neck">
+      <option value="Neuroanatomy">
+      <option value="Thorax">
+      <option value="Abdomen">
+      <option value="Pelvis & Perineum">
+      <option value="Upper Limb">
+      <option value="Lower Limb">
+      <option value="Back & Vertebral Column">
+    </datalist>
+
+    <label for="new-prompt">Short Answer Question</label>
+    <textarea id="new-prompt" rows="3" placeholder="e.g., State the boundaries and contents of the femoral triangle from lateral to medial."></textarea>
+
+    <label for="new-answer">Model Answer</label>
+    <textarea id="new-answer" rows="5" placeholder="Write a clear, structured model answer..."></textarea>
+
+    <button onclick="saveNewSAQ()">Save SAQ</button>
+  </div>
+
+<script>
+const RACP_SAQ_BANK = [
+  // NEUROANATOMY & HEAD & NECK (RACP Theme 2.3.8, 2.3.2, 1.3.2)
+  {
+    id: "racp-1",
+    region: "Neuroanatomy",
+    subtag: "Cerebral Arterial Supply",
+    syllabus: "RACP Theme 2.3.8 / Neurology",
+    prompt: "List the vessels that form the Circle of Willis and identify the primary cortical and deep territories affected by occlusion of the middle cerebral artery (MCA) versus the posterior cerebral artery (PCA).",
+    answer: "• Circle of Willis components:\n  - Anterior communicating artery, bilateral anterior cerebral arteries (A1 segments), bilateral internal carotid arteries (terminal segments), bilateral posterior communicating arteries, and bilateral posterior cerebral arteries (P1 segments).\n\n• MCA occlusion territory:\n  - Lateral surface of the cerebral hemisphere (primary motor and somatosensory cortices for face and upper limb), Broca's and Wernicke's areas (dominant hemisphere), and deep lenticulostriate branches supplying the internal capsule and basal ganglia.\n\n• PCA occlusion territory:\n  - Occipital lobe (primary visual cortex → contralateral homonymous hemianopia with macular sparing), inferomedial temporal lobe, and thalamoperforating branches to the thalamus and midbrain."
+  },
+  {
+    id: "racp-2",
+    region: "Head & Neck",
+    subtag: "Cavernous Sinus",
+    syllabus: "RACP Theme 2.3.8 / Neurology",
+    prompt: "State the anatomical relations of the cranial nerves within the cavernous sinus and explain why an internal carotid artery aneurysm inside the sinus typically impairs eye abduction first.",
+    answer: "• Lateral wall (superior to inferior):\n  1. Oculomotor nerve (CN III)\n  2. Trochlear nerve (CN IV)\n  3. Ophthalmic nerve (CN V1)\n  4. Maxillary nerve (CN V2)\n\n• Within the sinus lumen:\n  - Internal carotid artery (cavernous segment) surrounded by its sympathetic plexus, and the abducens nerve (CN VI).\n\n• Clinical correlation:\n  - CN VI runs freely within the venous lumen immediately inferolateral to the internal carotid artery rather than being protected inside the dural lateral wall, making it the first nerve compressed by carotid expansion."
+  },
+  {
+    id: "racp-3",
+    region: "Neuroanatomy",
+    subtag: "Visual Pathway & Pupillary Reflex",
+    syllabus: "RACP Theme 2.3.8 / Neurology",
+    prompt: "Trace the anatomical pathway of the pupillary light reflex from the retina to the pupillary constrictor muscle, and explain why a unilateral optic nerve lesion produces a relative afferent pupillary defect (RAPD).",
+    answer: "• Afferent limb:\n  - Retinal ganglion cells → optic nerve (CN II) → partial decussation of nasal fibres at optic chiasm → optic tracts → bypasses lateral geniculate nucleus via brachium of superior colliculus → bilateral pretectal nuclei in dorsal midbrain.\n\n• Interneurons:\n  - Pretectal nuclei project bilaterally to both ipsilateral and contralateral Edinger-Westphal (accessory oculomotor) nuclei.\n\n• Efferent limb:\n  - Preganglionic parasympathetic fibres via CN III → synapse in ciliary ganglion → postganglionic short ciliary nerves → sphincter pupillae muscle.\n\n• RAPD mechanism:\n  - Pretectal nuclei project equally to both Edinger-Westphal nuclei; light shone in the healthy eye constricts both pupils equally, whereas swinging light to the damaged optic nerve reduces bilateral efferent drive, causing apparent paradoxical dilatation of both pupils."
+  },
+  {
+    id: "racp-4",
+    region: "Neuroanatomy",
+    subtag: "Brainstem & Vertebrobasilar Territory",
+    syllabus: "RACP Theme 2.3.8 / Neurology",
+    prompt: "Identify the vessels occluded in lateral medullary (Wallenberg) syndrome and list four anatomical structures damaged along with their resulting clinical deficits.",
+    answer: "• Occluded vessels:\n  - Ipsilateral vertebral artery (most common) or posterior inferior cerebellar artery (PICA).\n\n• Damaged structures & clinical deficits:\n  1. Nucleus ambiguus (CN IX/X): Ipsilateral dysphagia, hoarseness, and diminished gag reflex.\n  2. Spinal trigeminal nucleus & tract: Ipsilateral loss of facial pain and temperature sensation.\n  3. Lateral spinothalamic tract: Contralateral loss of body pain and temperature sensation.\n  4. Descending hypothalamospinal sympathetic fibres: Ipsilateral Horner syndrome (ptosis, miosis, anhidrosis).\n  5. Vestibular nuclei / inferior cerebellar peduncle: Vertigo, nystagmus, and ipsilateral limb ataxia."
+  },
+  {
+    id: "racp-5",
+    region: "Neuroanatomy",
+    subtag: "Pituitary Fossa & Sella Turcica",
+    syllabus: "RACP Theme 2.3.2 / Endocrinology",
+    prompt: "List the superior, inferior, lateral, and posterior anatomical relations of the pituitary gland, and explain the visual field defect caused by superior extension of a pituitary macroadenoma.",
+    answer: "• Superior: Diaphragma sellae, optic chiasm, and hypothalamus/third ventricle.\n• Inferior: Body of the sphenoid bone and sphenoid air sinus (allowing trans-sphenoidal surgical access).\n• Lateral: Cavernous sinuses and their contents (internal carotid arteries, CN III, IV, V1, V2, VI).\n• Posterior: Dorsum sellae, basilar artery, and pons.\n\n• Visual field defect:\n  - Superior expansion compresses the central crossing nasal retinal fibres of the optic chiasm, producing a bitemporal hemianopia (typically affecting superior quadrants first)."
+  },
+  {
+    id: "racp-6",
+    region: "Head & Neck",
+    subtag: "Trachea & Anterior Triangle",
+    syllabus: "RACP Theme 1.3.2 (Tracheotomy Care)",
+    prompt: "Describe the surface landmarks, fascial layers traversed, and anterior vascular relations encountered during a surgical tracheostomy.",
+    answer: "• Surface landmarks:\n  - Performed inferior to the cricoid cartilage (C6), typically through the 2nd to 4th tracheal rings.\n\n• Layers traversed:\n  - Skin → superficial fascia (platysma laterally) → investing layer of deep cervical fascia → pretracheal fascia (splitting around the thyroid gland) → tracheal wall.\n\n• Anterior relations & vessels at risk:\n  - Thyroid isthmus (overlies rings 2–4), inferior thyroid veins (drain inferiorly to left brachiocephalic vein), thyroid ima artery (~10%, ascending anteriorly from brachiocephalic trunk/aortic arch), and left brachiocephalic vein or brachiocephalic artery in the suprasternal space."
+  },
+  {
+    id: "racp-7",
+    region: "Head & Neck",
+    subtag: "Thyroid & Parathyroid Glands",
+    syllabus: "RACP Theme 2.3.2 / Endocrinology",
+    prompt: "Describe the arterial supply, venous drainage, and nerve relations of the thyroid and parathyroid glands relevant to thyroidectomy and postoperative complications.",
+    answer: "• Arterial supply:\n  - Superior thyroid artery (1st branch of external carotid artery) and inferior thyroid artery (from thyrocervical trunk of subclavian artery), plus thyroid ima artery (~10%).\n\n• Venous drainage:\n  - Superior and middle thyroid veins drain into internal jugular vein; inferior thyroid veins drain into left brachiocephalic vein.\n\n• Nerve relations:\n  - External branch of superior laryngeal nerve: Runs near superior thyroid artery at upper pole (injury impairs cricothyroid tension / high pitch).\n  - Recurrent laryngeal nerve (RLN): Ascends in tracheo-oesophageal groove closely related to inferior thyroid artery near posterior/inferior pole (unilateral injury causes vocal cord paralysis and hoarseness; bilateral injury risks airway obstruction).\n\n• Parathyroid glands:\n  - Four glands embedded on posterior surface of lateral thyroid lobes within pretracheal fascia, supplied predominantly by inferior thyroid arteries."
+  },
+  {
+    id: "racp-8",
+    region: "Head & Neck",
+    subtag: "Internal Jugular Vein & Root of Neck",
+    syllabus: "RACP Theme 1.3.2 (Central Venous Lines)",
+    prompt: "Describe the anatomical course of the right internal jugular vein (IJV) in the neck and its immediate relations relevant to ultrasound-guided central venous cannulation.",
+    answer: "• Course:\n  - Emerges from jugular foramen at skull base, descends within carotid sheath deep to sternocleidomastoid, passes between sternal and clavicular heads of sternocleidomastoid (Sedillot's triangle), and unites with right subclavian vein behind sternal end of clavicle to form right brachiocephalic vein.\n\n• Key relations:\n  - Medial: Common and internal carotid arteries.\n  - Posterior (within carotid sheath): Vagus nerve (CN X) lying posteriorly between artery and vein.\n  - Posterior (deep to carotid sheath): Sympathetic trunk, prevertebral fascia, scalenus anterior, phrenic nerve, and dome of cervical pleura (cupula) inferiorly."
+  },
+  {
+    id: "racp-9",
+    region: "Head & Neck",
+    subtag: "Facial Nerve & Stylomastoid Foramen",
+    syllabus: "RACP Theme 2.3.8 / Neurology (Bell's Palsy)",
+    prompt: "Trace the intracranial and extracranial course of the facial nerve (CN VII), identifying where branches arise to explain the clinical distinction between an upper motor neuron lesion, a lesion proximal to the geniculate ganglion, and a lesion at the stylomastoid foramen.",
+    answer: "• Course & branches:\n  - Pons → internal acoustic meatus → facial canal in petrous temporal bone → geniculate ganglion (gives greater petrosal nerve for lacrimation) → nerve to stapedius → chorda tympani (taste anterior 2/3 tongue + submandibular/sublingual parasympathetics) → exits stylomastoid foramen → passes through parotid gland dividing into 5 motor branches (temporal, zygomatic, buccal, marginal mandibular, cervical).\n\n• Localisation:\n  - UMN lesion: Contralateral lower facial weakness with forehead sparing (bilateral cortical innervation to upper facial nucleus).\n  - Proximal to geniculate ganglion: Complete ipsilateral facial paralysis + loss of lacrimation, hyperacusis, and loss of anterior 2/3 taste.\n  - Stylomastoid foramen (classic Bell's palsy): Isolated ipsilateral upper and lower motor facial paralysis without taste, stapedius, or lacrimal deficits."
+  },
+
+  // THORAX (RACP Theme 2.3.1, 2.3.10, 1.3.2, 2.4.1)
+  {
+    id: "racp-10",
+    region: "Thorax",
+    subtag: "Intercostal Space & Safe Triangle",
+    syllabus: "RACP Theme 1.3.2 (Pleural Aspiration / ICC)",
+    prompt: "State the boundaries of the 'safe triangle' for intercostal catheter (ICC) insertion and describe the layers traversed from skin to pleural cavity, including the position of the intercostal neurovascular bundle.",
+    answer: "• Boundaries of the safe triangle:\n  - Posterior: Anterior border of latissimus dorsi.\n  - Anterior: Lateral border of pectoralis major.\n  - Inferior: Horizontal line superior to level of nipple / 5th intercostal space.\n  - Apex: Base of the axilla.\n\n• Layers traversed:\n  - Skin → superficial fascia → serratus anterior muscle → external intercostal → internal intercostal → innermost intercostal → endothoracic fascia → parietal pleura.\n\n• Neurovascular bundle position:\n  - Runs in the costal groove along the inferior border of the upper rib between internal and innermost intercostal muscles (ordered Vein, Artery, Nerve superior-to-inferior); therefore, insert just superior to the upper border of the lower rib."
+  },
+  {
+    id: "racp-11",
+    region: "Thorax",
+    subtag: "Tracheobronchial Tree & Aspiration",
+    syllabus: "RACP Theme 2.3.10 / Respiratory Medicine",
+    prompt: "Explain the anatomical differences between the right and left main bronchi and identify which bronchopulmonary segments are most commonly affected by aspiration pneumonia in supine versus upright positions.",
+    answer: "• Right vs Left main bronchus:\n  - Right main bronchus: Wider, shorter (~2.5 cm), and more vertical (~25° from vertical trachea).\n  - Left main bronchus: Narrower, longer (~5 cm), and more horizontal (~45° angle, passing inferior to aortic arch and anterior to oesophagus/descending aorta).\n\n• Aspiration bronchopulmonary segments:\n  - Supine position: Posterior segment of the right upper lobe and superior (apical) segment of the right lower lobe.\n  - Upright/standing position: Posterior basal segment of the right lower lobe."
+  },
+  {
+    id: "racp-12",
+    region: "Thorax",
+    subtag: "Coronary Arteries & Conducting System",
+    syllabus: "RACP Theme 2.3.1 / Cardiology",
+    prompt: "Outline the origin, course, and primary territories of the right and left coronary arteries, including the typical arterial supply to the sinoatrial (SA) and atrioventricular (AV) nodes.",
+    answer: "• Right coronary artery (RCA):\n  - Origin: Anterior aortic sinus.\n  - Course: Runs in right atrioventricular (coronary) groove, gives off right marginal branch, and in ~80–85% continues posteriorly as the posterior interventricular (descending) artery (PDA).\n  - Territory: Right atrium, right ventricle, diaphragmatic/inferior LV, and posterior third of interventricular septum.\n\n• Left coronary artery (LCA):\n  - Origin: Left posterior aortic sinus.\n  - Branches: Left anterior descending (LAD) in anterior interventricular groove (supplies anterior LV, apex, anterior two-thirds of septum) and left circumflex (LCx) in left AV groove (supplies lateral/posterior LV).\n\n• Conducting system supply:\n  - SA node: RCA in ~60%, LCx in ~40%.\n  - AV node: RCA in ~85–90% (dominant vessel giving off PDA)."
+  },
+  {
+    id: "racp-13",
+    region: "Thorax",
+    subtag: "Superior Vena Cava & Mediastinum",
+    syllabus: "RACP Theme 2.4.1 (SVC Obstruction)",
+    prompt: "Describe the formation, course, and key mediastinal relations of the superior vena cava (SVC), and explain the anatomical basis of SVC obstruction.",
+    answer: "• Formation & course:\n  - Formed behind lower border of right 1st costal cartilage by union of right and left brachiocephalic veins; descends vertically to the right of ascending aorta and enters upper right atrium at right 3rd costal cartilage (receiving azygos vein posteriorly at 2nd costal cartilage).\n\n• Mediastinal relations:\n  - Anterior: Anterior margin of right lung/pleura and internal thoracic vessels.\n  - Posterior: Right main bronchus, right pulmonary artery, and trachea/vagus nerve.\n  - Left: Ascending aorta and brachiocephalic trunk.\n  - Right: Right phrenic nerve and mediastinal pleura.\n\n• Clinical correlation:\n  - Encased in a rigid compartment surrounded by sternum, trachea, right bronchus, aorta, and paratracheal nodes, so right upper lobe tumours or mediastinal lymphadenopathy readily compress the thin-walled, low-pressure SVC."
+  },
+  {
+    id: "racp-14",
+    region: "Thorax",
+    subtag: "Pericardial Sinuses & Pericardiocentesis",
+    syllabus: "RACP Theme 2.4.1 / Cardiology (Tamponade)",
+    prompt: "Distinguish the transverse and oblique pericardial sinuses anatomically, and state the standard subxiphoid pericardiocentesis approach along with the structures at risk.",
+    answer: "• Pericardial sinuses:\n  - Transverse sinus: Lies posterior to the ascending aorta and pulmonary trunk, and anterior to the superior vena cava and left atrium.\n  - Oblique sinus: Blind cul-de-sac posterior to the left atrium bounded by the pericardial reflections of the four pulmonary veins and inferior vena cava.\n\n• Subxiphoid pericardiocentesis:\n  - Needle inserted just below the left xiphocostal angle (between xiphoid process and left 7th costal cartilage) at a 30–45° angle to the skin, aimed toward the left shoulder under echocardiographic guidance.\n  - Structures at risk: Right ventricle/coronary arteries (LAD/RCA), left internal thoracic artery (if too lateral), left lobe of liver, stomach, and diaphragm."
+  },
+  {
+    id: "racp-15",
+    region: "Thorax",
+    subtag: "Diaphragmatic Openings",
+    syllabus: "RACP Theme 2.3.10 / Gastroenterology",
+    prompt: "List the three major openings of the diaphragm, their vertebral levels, and the primary structures passing through each.",
+    answer: "1. Caval opening (T8):\n   - Inferior vena cava and right phrenic nerve (passes through the central tendon).\n\n2. Oesophageal hiatus (T10):\n   - Oesophagus, anterior and posterior vagal trunks, and oesophageal branches of left gastric vessels (passes through right crus muscle fibres).\n\n3. Aortic hiatus (T12):\n   - Descending thoracic aorta, thoracic duct, and azygos vein (passes posterior to the median arcuate ligament)."
+  },
+
+  // ABDOMEN (RACP Theme 2.3.3, 1.3.2, 2.3.2)
+  {
+    id: "racp-16",
+    region: "Abdomen",
+    subtag: "Anterior Abdominal Wall & Paracentesis",
+    syllabus: "RACP Theme 1.3.2 (Ascitic Fluid Aspiration)",
+    prompt: "Identify the safest anatomical sites for diagnostic and therapeutic abdominal paracentesis, the layers traversed, and the major blood vessels avoided by choosing these landmarks.",
+    answer: "• Safe anatomical sites:\n  - Left (or right) lower quadrant: ~3–4 cm (2 fingerbreadths) medial and superior to the anterior superior iliac spine (ASIS), lateral to the rectus sheath.\n  - Infraumbilical midline: ~2–3 cm inferior to the umbilicus through the avascular linea alba (after ensuring an empty bladder).\n\n• Vessels avoided:\n  - Inferior epigastric artery and vein (arise from external iliac vessels at mid-inguinal point and ascend superomedially along posterior surface of rectus abdominis within the rectus sheath).\n\n• Layers traversed (lateral approach):\n  - Skin → superficial fascia (Camper's & Scarpa's) → external oblique → internal oblique → transversus abdominis → transversalis fascia → extraperitoneal fat → parietal peritoneum."
+  },
+  {
+    id: "racp-17",
+    region: "Abdomen",
+    subtag: "Coeliac Trunk & Peptic Ulcer Bleeding",
+    syllabus: "RACP Theme 2.3.3 / Gastroenterology",
+    prompt: "Name the three primary branches of the coeliac trunk and identify the specific artery eroded by a posterior duodenal ulcer versus a posterior gastric ulcer.",
+    answer: "• Three primary branches of the coeliac trunk (arising at T12):\n  1. Left gastric artery\n  2. Splenic artery\n  3. Common hepatic artery\n\n• Ulcer perforation/erosion arteries:\n  - Posterior ulcer of the 1st part of the duodenum: Erodes the gastroduodenal artery (a branch of the common hepatic artery passing directly posterior to the 1st part of the duodenum), causing life-threatening upper GI haemorrhage.\n  - Posterior ulcer of the lesser curvature/posterior wall of the stomach: Erodes branches of the left gastric artery or splenic artery (running along the superior border of the pancreas in the stomach bed)."
+  },
+  {
+    id: "racp-18",
+    region: "Abdomen",
+    subtag: "Portal Venous System & Portosystemic Anastomoses",
+    syllabus: "RACP Theme 2.3.3 / Gastroenterology",
+    prompt: "Describe the formation and anatomical relations of the hepatic portal vein, and list four clinically important sites of portosystemic venous anastomosis in portal hypertension.",
+    answer: "• Formation & relations:\n  - Formed posterior to the neck of the pancreas (L1/L2) by the union of the superior mesenteric vein (SMV) and splenic vein.\n  - Ascends within the free edge of the lesser omentum (hepatoduodenal ligament) posterior to the common bile duct (right) and hepatic artery proper (left), forming the anterior boundary of the epiploic foramen (of Winslow).\n\n• Four major portosystemic anastomoses:\n  1. Lower oesophagus: Oesophageal tributaries of left gastric vein (portal) ↔ oesophageal veins draining to azygos/hemiazygos system (systemic) → oesophageal varices.\n  2. Anorectal canal: Superior rectal vein (portal, via IMV) ↔ middle and inferior rectal veins (systemic, via internal iliac/pudendal veins) → anorectal varices.\n  3. Paraumbilical / anterior abdominal wall: Paraumbilical veins in ligamentum teres (portal) ↔ superior/inferior epigastric veins (systemic) → caput medusae.\n  4. Retroperitoneal (bare area of liver & colic veins): Colic/splenic veins (portal) ↔ retroperitoneal/renal/lumbar veins (systemic)."
+  },
+  {
+    id: "racp-19",
+    region: "Abdomen",
+    subtag: "Biliary Tree & Sphincter of Oddi",
+    syllabus: "RACP Theme 2.3.3 / Gastroenterology",
+    prompt: "Trace the anatomical pathway of bile from the intrahepatic ducts to the duodenum, stating the relations of the common bile duct and why a gallstone impacted at the hepatopancreatic ampulla can cause both obstructive jaundice and acute pancreatitis.",
+    answer: "• Biliary pathway:\n  - Right and left hepatic ducts → common hepatic duct → joins cystic duct (from gallbladder) to form the common bile duct (CBD) → descends in free edge of lesser omentum, passes posterior to 1st part of duodenum, grooves posterior head of pancreas → unites with main pancreatic duct (of Wirsung) to form the hepatopancreatic ampulla (of Vater) → opens at the major duodenal papilla in the posteromedial wall of the 2nd part of the duodenum (surrounded by sphincter of Oddi).\n\n• Clinical correlation:\n  - Because the CBD and main pancreatic duct share a common terminal channel at the ampulla of Vater, an impacted gallstone obstructs both biliary outflow (cholestatic/obstructive jaundice) and pancreatic exocrine drainage (reflux/ductal hypertension triggering acute pancreatitis)."
+  },
+  {
+    id: "racp-20",
+    region: "Abdomen",
+    subtag: "Superior & Inferior Mesenteric Arteries",
+    syllabus: "RACP Theme 2.3.3 / Gastroenterology (Ischaemic Colitis)",
+    prompt: "State the vertebral origins and gastrointestinal territories of the superior mesenteric artery (SMA) and inferior mesenteric artery (IMA), and identify the two colonic 'watershed' zones most vulnerable to ischaemic colitis.",
+    answer: "• Superior mesenteric artery (SMA):\n  - Origin: Anterior aorta at L1 (passes posterior to neck of pancreas and anterior to 3rd part of duodenum and left renal vein).\n  - Territory: Midgut — distal duodenum (from major duodenal papilla), jejunum, ileum, caecum, appendix, ascending colon, and proximal two-thirds of transverse colon.\n\n• Inferior mesenteric artery (IMA):\n  - Origin: Anterior aorta at L3.\n  - Territory: Hindgut — distal one-third of transverse colon, descending colon, sigmoid colon, and upper rectum.\n\n• Watershed ischaemic zones:\n  1. Splenic flexure (Griffith's point): Junction between SMA (middle colic artery) and IMA (left colic artery) territories.\n  2. Rectosigmoid junction (Sudeck's point): Junction between lowest sigmoid artery and superior rectal artery."
+  },
+  {
+    id: "racp-21",
+    region: "Abdomen",
+    subtag: "Adrenal Glands & Retroperitoneum",
+    syllabus: "RACP Theme 2.3.2 / Endocrinology",
+    prompt: "Compare the anatomical relations, arterial supply, and venous drainage of the right and left adrenal (suprarenal) glands, including the significance for adrenal vein sampling.",
+    answer: "• Relations:\n  - Both lie retroperitoneally on the superomedial poles of the kidneys within renal fascia (separated from kidney by perinephric fat) at T12.\n  - Right adrenal (pyramidal): Anteriorly related to the IVC and bare area of the liver; posteriorly to right crus of diaphragm.\n  - Left adrenal (crescentic): Anteriorly related to stomach, pancreas, and splenic artery; posteriorly to left crus of diaphragm.\n\n• Arterial supply (three sources each):\n  - Superior suprarenal arteries (from inferior phrenic artery), middle suprarenal artery (from abdominal aorta), and inferior suprarenal artery (from renal artery).\n\n• Venous drainage (single central vein each):\n  - Right suprarenal vein: Very short, drains directly into the posterior aspect of the IVC (technically challenging to cannulate during adrenal vein sampling).\n  - Left suprarenal vein: Longer, joins the left inferior phrenic vein and drains inferiorly into the left renal vein."
+  },
+
+  // PELVIS & PERINEUM / RENAL & GENITOURINARY (RACP Theme 2.3.9, 2.5.2)
+  {
+    id: "racp-22",
+    region: "Pelvis & Perineum",
+    subtag: "Kidneys, Ureters & Renal Vasculature",
+    syllabus: "RACP Theme 2.3.9 / Nephrology",
+    prompt: "Describe the anatomical course and three sites of physiological constriction of the ureter, and explain why left renal vein entrapment ('nutcracker syndrome') can cause left-sided varicocele and haematuria.",
+    answer: "• Ureteric course:\n  - Descends retroperitoneally on the anterior surface of psoas major (crossed anteriorly by gonadal vessels), crosses anterior to the bifurcation of the common iliac artery at the pelvic brim, runs along lateral pelvic wall toward ischial spine, and turns anteromedially beneath the uterine artery (females) or ductus deferens (males) to enter the posterolateral bladder base obliquely.\n\n• Three anatomical constrictions (sites of calculus impaction):\n  1. Pelviureteric junction (PUJ)\n  2. Pelvic brim (crossing common iliac vessels)\n  3. Vesicoureteric junction (VUJ — narrowest site, intramural bladder wall)\n\n• Left renal vein relations:\n  - Passes anterior to the abdominal aorta and directly inferior to the origin of the superior mesenteric artery (SMA). Compression in this aortomesenteric angle causes renal venous hypertension, haematuria, and congestion of the left testicular/ovarian vein (which drains directly into the left renal vein)."
+  },
+  {
+    id: "racp-23",
+    region: "Pelvis & Perineum",
+    subtag: "Prostate & Urinary Bladder Relations",
+    syllabus: "RACP Theme 2.3.9 / 2.3.2 (BPH & Obstructive Uropathy)",
+    prompt: "State the anatomical relations of the prostate gland and explain why benign prostatic hyperplasia (BPH) versus prostate adenocarcinoma typically affect different anatomical zones.",
+    answer: "• Anatomical relations of the prostate:\n  - Superior: Neck of the urinary bladder.\n  - Inferior: External urethral sphincter and deep perineal pouch.\n  - Anterior: Retropubic space (of Retzius) and pubic symphysis (attached via puboprostatic ligaments).\n  - Posterior: Rectum (separated by rectovesical/Denonvilliers' fascia — palpable on digital rectal examination).\n  - Inferolateral: Levator ani muscles.\n\n• Zonal pathology:\n  - Transition zone (surrounds proximal prostatic urethra): Site of BPH, causing early lower urinary tract symptoms and bladder outlet obstruction.\n  - Peripheral zone (posterior/posterolateral aspect): Site of ~70–80% of prostate adenocarcinomas, palpable as a hard posterior nodule on DRE and causing late urinary obstruction."
+  },
+  {
+    id: "racp-24",
+    region: "Pelvis & Perineum",
+    subtag: "Gravid Uterus & Aortocaval Compression",
+    syllabus: "RACP Theme 2.5.2 / Medical Obstetrics",
+    prompt: "Explain the anatomical basis of supine hypotensive syndrome in pregnancy after 20 weeks' gestation and the immediate positional manoeuvre used to relieve it.",
+    answer: "• Anatomical mechanism:\n  - Beyond ~20 weeks' gestation, the enlarged gravid uterus rises out of the true pelvis and, when the patient lies supine, compresses the thin-walled inferior vena cava (IVC) and abdominal aorta against the lumbar vertebral bodies.\n  - IVC compression markedly reduces venous return to the right atrium, decreasing preload, stroke volume, and cardiac output, causing maternal hypotension and reduced uteroplacental perfusion.\n\n• Immediate intervention:\n  - Place the patient in the left lateral tilt (15–30°) or full left lateral decubitus position (or manually displace the uterus to the left) to offload the IVC lying to the right of the vertebral column."
+  },
+
+  // UPPER LIMB (RACP Theme 2.3.7, 2.3.8, 2.3.1, 1.3.2)
+  {
+    id: "racp-25",
+    region: "Upper Limb",
+    subtag: "Brachial Plexus & Cords",
+    syllabus: "RACP Theme 2.3.8 / Neurology",
+    prompt: "Outline the organisation of the brachial plexus from roots to terminal branches, and distinguish the motor and sensory deficits of an upper trunk (Erb-Duchenne, C5–C6) versus a lower trunk (Klumpke, C8–T1) palsy.",
+    answer: "• Organisation:\n  - Roots (C5–T1) → Trunks (Upper C5–C6, Middle C7, Lower C8–T1) → Divisions (3 anterior, 3 posterior) → Cords (Lateral, Posterior, Medial — named relative to 2nd part of axillary artery) → Terminal branches (Musculocutaneous, Axillary, Radial, Median, Ulnar).\n\n• Upper trunk palsy (C5–C6, Erb's palsy):\n  - Deficits: Loss of shoulder abduction/external rotation (suprascapular & axillary nerves), elbow flexion (musculocutaneous), and supination, producing the 'waiter's tip' posture (arm adducted, internally rotated, elbow extended, forearm pronated), with sensory loss over lateral shoulder/arm/forearm (C5–C6).\n\n• Lower trunk palsy (C8–T1, Klumpke's palsy):\n  - Deficits: Paralysis and wasting of all intrinsic hand muscles (ulnar + median C8–T1) causing a claw hand deformity, sensory loss along medial forearm and medial 1.5 digits (C8–T1), and possible ipsilateral Horner syndrome if T1 sympathetic fibres are avulsed."
+  },
+  {
+    id: "racp-26",
+    region: "Upper Limb",
+    subtag: "Carpal Tunnel & Median Nerve",
+    syllabus: "RACP Theme 2.3.8 / 2.3.7 (Rheumatology & Neurology)",
+    prompt: "State the boundaries and contents of the carpal tunnel, and explain why thenar palmar cutaneous sensation is spared in carpal tunnel syndrome.",
+    answer: "• Boundaries:\n  - Floor/Walls (carpal arch): Scaphoid and trapezium laterally; pisiform and hook of hamate medially.\n  - Roof: Flexor retinaculum (transverse carpal ligament).\n\n• Contents (10 structures):\n  - Median nerve.\n  - 4 tendons of flexor digitorum superficialis (FDS).\n  - 4 tendons of flexor digitorum profundus (FDP).\n  - 1 tendon of flexor pollicis longus (FPL, in its radial bursa).\n\n• Clinical correlation:\n  - The palmar cutaneous branch of the median nerve arises proximal to the flexor retinaculum and passes superficial to it to supply the central palm/thenar eminence; thus, cutaneous sensation over the thenar eminence is preserved in carpal tunnel syndrome (whereas the recurrent motor branch to the thenar muscles IS compressed)."
+  },
+  {
+    id: "racp-27",
+    region: "Upper Limb",
+    subtag: "Cubital Fossa & Radial Artery Access",
+    syllabus: "RACP Theme 1.3.2 / Appendix 1 (Venepuncture & Arterial Lines)",
+    prompt: "List the boundaries and contents of the cubital fossa from lateral to medial, and state the anatomical relations of the radial artery at the wrist relevant to arterial blood gas sampling and radial arterial line insertion.",
+    answer: "• Cubital fossa boundaries:\n  - Superior: Imaginary line connecting medial and lateral epicondyles of humerus.\n  - Lateral: Medial border of brachioradialis.\n  - Medial: Lateral border of pronator teres.\n  - Floor: Brachialis and supinator; Roof: Deep fascia reinforced by bicipital aponeurosis (separating superficial median cubital vein from deeper brachial artery and median nerve).\n\n• Cubital fossa contents (Lateral to Medial — TAN / MBBR):\n  1. Radial nerve (under cover of brachioradialis)\n  2. Biceps brachii tendon\n  3. Brachial artery (bifurcating into radial and ulnar arteries)\n  4. Median nerve\n\n• Radial artery at the wrist:\n  - Lies superficially between the tendon of flexor carpi radialis (medially) and the anterior border of the distal radius / brachioradialis tendon (laterally), resting directly on the pronator quadratus and distal radius."
+  },
+
+  // LOWER LIMB (RACP Theme 2.3.1, 2.3.7, 2.3.8, 1.3.2)
+  {
+    id: "racp-28",
+    region: "Lower Limb",
+    subtag: "Femoral Triangle & Femoral Sheath",
+    syllabus: "RACP Theme 1.3.2 (Femoral Venous & Arterial Access)",
+    prompt: "Give the boundaries of the femoral triangle and list its contents from lateral to medial, specifying which structures lie inside versus outside the femoral sheath.",
+    answer: "• Boundaries:\n  - Superior (base): Inguinal ligament.\n  - Lateral: Medial border of sartorius.\n  - Medial: Medial border of adductor longus.\n  - Floor: Iliopsoas (laterally), pectineus and adductor longus (medially).\n  - Roof: Fascia lata, cribriform fascia, subcutaneous tissue, skin.\n\n• Contents (Lateral to Medial — NAVEL):\n  1. Femoral Nerve: Lies OUTSIDE the femoral sheath (lateral to femoral artery).\n  2. Femoral Artery: Lies inside lateral compartment of femoral sheath (mid-inguinal point, halfway between ASIS and pubic symphysis).\n  3. Femoral Vein: Lies inside intermediate compartment of femoral sheath (medial to femoral artery).\n  4. Femoral Canal: Medial compartment containing deep inguinal lymph nodes (Cloquet's node), lymphatics, and fat (site of femoral hernia)."
+  },
+  {
+    id: "racp-29",
+    region: "Lower Limb",
+    subtag: "Knee Joint & Arthrocentesis",
+    syllabus: "RACP Theme 1.3.2 / 2.3.7 (Knee Joint Aspiration)",
+    prompt: "Describe the intra-articular structures, synovial recesses, and safe anatomical landmarks for diagnostic knee joint aspiration (arthrocentesis).",
+    answer: "• Intra-articular structures & synovial recesses:\n  - Cruciate ligaments (ACL, PCL — intracapsular but extrasynovial), medial and lateral menisci, and articular cartilage.\n  - The synovial cavity communicates superiorly with the suprapatellar bursa (extending ~5–6 cm proximal to the superior border of the patella deep to the quadriceps tendon).\n\n• Safe arthrocentesis landmarks:\n  - Lateral (or medial) parapatellar / suprapatellar approach: With the knee extended and quadriceps relaxed, insert the needle ~1–2 cm superior and lateral (or medial) to the superior-lateral border of the patella, directed posteriorly and slightly inferiorly into the suprapatellar pouch, avoiding the patellar tendon, infrapatellar fat pad, and popliteal neurovascular bundle."
+  },
+  {
+    id: "racp-30",
+    region: "Lower Limb",
+    subtag: "Common Peroneal (Fibular) Nerve & Foot Drop",
+    syllabus: "RACP Theme 2.3.8 / Neurology",
+    prompt: "Describe the course of the common peroneal (fibular) nerve around the knee and list the motor and sensory deficits caused by compression at the neck of the fibula.",
+    answer: "• Course:\n  - Arises at the apex of the popliteal fossa as the smaller terminal branch of the sciatic nerve (L4–S2), follows the medial border of the biceps femoris tendon, winds subcutaneously around the lateral aspect of the neck of the fibula (piercing fibularis longus), and divides into superficial and deep peroneal nerves.\n\n• Deficits from fibular neck injury:\n  - Deep peroneal nerve loss: Paralysis of ankle dorsiflexors (tibialis anterior) and toe extensors → foot drop and high-stepping gait, plus sensory loss in the 1st dorsal web space.\n  - Superficial peroneal nerve loss: Paralysis of foot evertors (fibularis longus and brevis) + sensory loss over the anterolateral distal leg and dorsum of the foot (sparing 1st web space and lateral border)."
+  },
+
+  // BACK & VERTEBRAL COLUMN (RACP Theme 1.3.2, 2.4.1, 2.3.8)
+  {
+    id: "racp-31",
+    region: "Back & Vertebral Column",
+    subtag: "Lumbar Puncture Landmarks & Meningeal Layers",
+    syllabus: "RACP Theme 1.3.2 (Lumbar Puncture)",
+    prompt: "State the surface landmarks, adult vertebral termination levels of the spinal cord and dural sac, and all anatomical layers traversed during a midline lumbar puncture.",
+    answer: "• Surface landmarks & termination levels:\n  - Tuffier's (intercristal) line joining the highest points of the iliac crests intersects the L4 spinous process or L4/L5 interspace.\n  - Adult spinal cord (conus medullaris) terminates at L1/L2; the dural/arachnoid sac (lumbar cistern) extends to S2.\n  - Safe puncture site: L3/L4 or L4/L5 interspinous space.\n\n• Layers traversed (superficial to deep):\n  1. Skin\n  2. Subcutaneous tissue\n  3. Supraspinous ligament\n  4. Interspinous ligament\n  5. Ligamentum flavum (distinctive 'pop' felt)\n  6. Epidural space (internal vertebral venous plexus & fat)\n  7. Dura mater\n  8. Arachnoid mater → enters subarachnoid space (lumbar cistern) containing CSF and cauda equina nerve roots."
+  },
+  {
+    id: "racp-32",
+    region: "Back & Vertebral Column",
+    subtag: "Vertebral Venous Plexus & Spinal Metastases",
+    syllabus: "RACP Theme 2.4.1 / Medical Oncology (Spinal Cord Compression)",
+    prompt: "Explain the anatomical characteristics of the internal vertebral venous plexus (Batson's plexus) and how they predispose the thoracic spine to metastatic malignant spinal cord compression.",
+    answer: "• Anatomical characteristics:\n  - Valveless epidural venous network running longitudinally inside the vertebral canal (external to the dura mater), communicating freely with the pelvic (prostatic/uterine), intercostal, azygos, and cranial venous sinuses.\n\n• Clinical correlation:\n  - Because Batson's plexus lacks valves, increases in intra-abdominal or intrathoracic pressure (e.g., coughing, straining) cause retrograde venous flow from pelvic (prostate) or thoracic (breast, lung) primaries directly into vertebral body marrow.\n  - The thoracic spine is the most common site (~60–70%) of malignant epidural spinal cord compression because it has the greatest number of vertebrae and the narrowest spinal canal-to-cord ratio."
+  }
+];
+
+let saqs = [];
+let completedIds = new Set();
+let filteredQueue = [];
+let currentIndex = 0;
+let chatHistory = [];
+
+function init() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("racp_anatomy_saqs_v2") || "null");
+    saqs = Array.isArray(saved) && saved.length > 0 ? saved : [...RACP_SAQ_BANK];
+    const done = JSON.parse(localStorage.getItem("racp_anatomy_done_v2") || "[]");
+    completedIds = new Set(done);
+  } catch (e) {
+    saqs = [...RACP_SAQ_BANK];
+    completedIds = new Set();
+  }
+
+  const savedKey = localStorage.getItem("gemini_api_key") || "";
+  document.getElementById("gemini-api-key").value = savedKey;
+
+  refreshFilters();
+  applyFilter(true);
+}
+
+function saveSAQs() {
+  localStorage.setItem("racp_anatomy_saqs_v2", JSON.stringify(saqs));
+  refreshFilters();
+}
+
+function saveCompleted() {
+  localStorage.setItem("racp_anatomy_done_v2", JSON.stringify(Array.from(completedIds)));
+}
+
+function resetToDefaultRACP() {
+  if (!confirm("Restore the default 32 RACP-aligned anatomy SAQs? (Any custom questions you added will be replaced.)")) return;
+  saqs = [...RACP_SAQ_BANK];
+  completedIds = new Set();
+  saveSAQs();
+  saveCompleted();
+  applyFilter(true);
+  renderRunningFeed();
+}
+
+function refreshFilters() {
+  document.getElementById("feed-count").textContent = saqs.length;
+  const regions = Array.from(new Set(saqs.map(q => q.region.trim()).filter(Boolean))).sort();
+
+  const studySel = document.getElementById("region-filter");
+  const prevStudy = studySel.value;
+  studySel.innerHTML = `<option value="ALL">All Body Parts (${saqs.length})</option>` +
+    regions.map(r => {
+      const count = saqs.filter(q => q.region.trim() === r).length;
+      return `<option value="${escapeHTML(r)}">${escapeHTML(r)} (${count})</option>`;
+    }).join("");
+  if (regions.includes(prevStudy)) studySel.value = prevStudy;
+
+  const feedSel = document.getElementById("feed-region-filter");
+  const prevFeed = feedSel.value;
+  feedSel.innerHTML = `<option value="ALL">All Body Parts (${saqs.length})</option>` +
+    regions.map(r => {
+      const count = saqs.filter(q => q.region.trim() === r).length;
+      return `<option value="${escapeHTML(r)}">${escapeHTML(r)} (${count})</option>`;
+    }).join("");
+  if (regions.includes(prevFeed)) feedSel.value = prevFeed;
+}
+
+function switchTab(tab) {
+  ["study", "feed", "add"].forEach(t => {
+    document.getElementById("view-" + t).style.display = (t === tab) ? "block" : "none";
+    document.getElementById("tab-" + t).className = (t === tab) ? "active-tab" : "secondary";
+  });
+  if (tab === "feed") renderRunningFeed();
+}
+
+function applyFilter(resetIdx = true) {
+  const region = document.getElementById("region-filter").value;
+  filteredQueue = region === "ALL"
+    ? [...saqs]
+    : saqs.filter(q => q.region.trim() === region);
+
+  document.getElementById("queue-count").textContent = filteredQueue.length;
+  if (resetIdx || currentIndex >= filteredQueue.length) {
+    currentIndex = 0;
+  }
+  renderQuestion();
+}
+
+function shuffleQueue() {
+  for (let i = filteredQueue.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [filteredQueue[i], filteredQueue[j]] = [filteredQueue[j], filteredQueue[i]];
+  }
+  currentIndex = 0;
+  renderQuestion();
+}
+
+function renderQuestion() {
+  if (filteredQueue.length === 0) {
+    document.getElementById("empty-state").style.display = "block";
+    document.getElementById("study-workspace").style.display = "none";
+    document.getElementById("card-counter").textContent = "Question 0 of 0";
+    return;
+  }
+
+  document.getElementById("empty-state").style.display = "none";
+  document.getElementById("study-workspace").style.display = "block";
+
+  const q = filteredQueue[currentIndex];
+  document.getElementById("card-counter").textContent = `Question ${currentIndex + 1} of ${filteredQueue.length}`;
+  document.getElementById("q-region").textContent = q.region;
+
+  const subtagEl = document.getElementById("q-subtag");
+  if (q.subtag && q.subtag.trim()) {
+    subtagEl.textContent = q.subtag;
+    subtagEl.style.display = "inline-block";
+  } else {
+    subtagEl.style.display = "none";
+  }
+
+  const sylEl = document.getElementById("q-syllabus");
+  if (q.syllabus && q.syllabus.trim()) {
+    sylEl.textContent = q.syllabus;
+    sylEl.style.display = "inline-block";
+  } else {
+    sylEl.style.display = "none";
+  }
+
+  document.getElementById("q-completed-badge").style.display = completedIds.has(q.id) ? "inline-block" : "none";
+
+  document.getElementById("q-prompt").textContent = q.prompt;
+  document.getElementById("q-model-answer").textContent = q.answer;
+  document.getElementById("user-attempt").value = "";
+  document.getElementById("solution-section").classList.remove("visible");
+
+  chatHistory = [];
+  document.getElementById("gemini-chat-log").innerHTML = "";
+  document.getElementById("gemini-input").value = "";
+}
+
+function revealModelAnswer() {
+  document.getElementById("solution-section").classList.add("visible");
+  const q = filteredQueue[currentIndex];
+  if (q) {
+    completedIds.add(q.id);
+    saveCompleted();
+    document.getElementById("q-completed-badge").style.display = "inline-block";
+  }
+}
+
+function nextQuestion() {
+  if (filteredQueue.length === 0) return;
+  currentIndex = (currentIndex + 1) % filteredQueue.length;
+  renderQuestion();
+}
+
+function prevQuestion() {
+  if (filteredQueue.length === 0) return;
+  currentIndex = (currentIndex - 1 + filteredQueue.length) % filteredQueue.length;
+  renderQuestion();
+}
+
+function saveNewSAQ() {
+  const region = document.getElementById("new-region").value.trim() || "General Anatomy";
+  const subtag = document.getElementById("new-subtag").value.trim();
+  const syllabus = document.getElementById("new-syllabus").value.trim() || "RACP Basic Training";
+  const prompt = document.getElementById("new-prompt").value.trim();
+  const answer = document.getElementById("new-answer").value.trim();
+
+  if (!prompt || !answer) {
+    alert("Please enter both a question and a model answer.");
+    return;
+  }
+
+  saqs.unshift({
+    id: "saq-" + Date.now(),
+    region,
+    subtag,
+    syllabus,
+    prompt,
+    answer
+  });
+
+  saveSAQs();
+  document.getElementById("new-subtag").value = "";
+  document.getElementById("new-syllabus").value = "";
+  document.getElementById("new-prompt").value = "";
+  document.getElementById("new-answer").value = "";
+
+  document.getElementById("region-filter").value = "ALL";
+  applyFilter(true);
+  switchTab("study");
+}
+
+// Continuous Running Feed Renderer
+function renderRunningFeed() {
+  const filter = document.getElementById("feed-region-filter").value;
+  const list = filter === "ALL" ? saqs : saqs.filter(q => q.region.trim() === filter);
+  const container = document.getElementById("running-feed-list");
+
+  if (list.length === 0) {
+    container.innerHTML = `<p style="color:#5d6d7e;">No SAQs found for this body part.</p>`;
+    return;
+  }
+
+  container.innerHTML = list.map((q, idx) => `
+    <div class="feed-card" id="feed-card-${q.id}">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <strong style="color:#2980b9;">Q${idx + 1}.</strong>
+          <span class="tag-region">${escapeHTML(q.region)}</span>
+          ${q.subtag ? `<span class="tag-topic">${escapeHTML(q.subtag)}</span>` : ""}
+          ${q.syllabus ? `<span class="tag-syllabus">${escapeHTML(q.syllabus)}</span>` : ""}
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="secondary sm" onclick="jumpToQuestion('${q.id}')">Practice + Gemini Tutor</button>
+          <button class="secondary sm" onclick="deleteSAQ('${q.id}')">&#10005;</button>
+        </div>
+      </div>
+
+      <div style="font-weight:bold;font-size:15px;margin-bottom:10px;">${escapeHTML(q.prompt)}</div>
+
+      <textarea rows="2" placeholder="Optional active recall scratchpad..." style="margin-bottom:8px;font-size:13px;"></textarea>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="sm" onclick="toggleFeedAnswer('${q.id}')">Show / Hide Model Answer</button>
+        <button class="secondary sm" onclick="copyFeedQuestionToGemini('${q.id}')">Ask Gemini &#8599;</button>
+      </div>
+
+      <div class="feed-answer" id="feed-ans-${q.id}">
+        <strong>Model Answer:</strong><br>${escapeHTML(q.answer)}
+      </div>
+    </div>
+  `).join("");
+}
+
+function toggleFeedAnswer(id) {
+  const el = document.getElementById("feed-ans-" + id);
+  if (el) {
+    el.classList.toggle("visible");
+    completedIds.add(id);
+    saveCompleted();
+  }
+}
+
+function toggleAllFeedAnswers(show) {
+  document.querySelectorAll(".feed-answer").forEach(el => {
+    if (show) el.classList.add("visible");
+    else el.classList.remove("visible");
+  });
+}
+
+function jumpToQuestion(id) {
+  document.getElementById("region-filter").value = "ALL";
+  applyFilter(false);
+  const idx = filteredQueue.findIndex(q => q.id === id);
+  if (idx >= 0) {
+    currentIndex = idx;
+    renderQuestion();
+  }
+  switchTab("study");
+}
+
+function deleteSAQ(id) {
+  saqs = saqs.filter(q => q.id !== id);
+  saveSAQs();
+  applyFilter(false);
+  renderRunningFeed();
+}
+
+// Gemini Integration (Follow-Up Tutor + Endless Question Generator)
+function toggleApiDrawer() {
+  document.getElementById("api-drawer").classList.toggle("open");
+}
+
+function saveApiKey() {
+  const key = document.getElementById("gemini-api-key").value.trim();
+  localStorage.setItem("gemini_api_key", key);
+  toggleApiDrawer();
+}
+
+function buildContextPrompt(userFollowUp, qObj) {
+  const q = qObj || filteredQueue[currentIndex];
+  const attemptEl = document.getElementById("user-attempt");
+  const attempt = (!qObj && attemptEl) ? attemptEl.value.trim() : "";
+  return [
+    `I am studying human anatomy for the RACP Basic Training (Adult Internal Medicine) curriculum (${q.region}${q.subtag ? " - " + q.subtag : ""}${q.syllabus ? ", " + q.syllabus : ""}).`,
+    `Short Answer Question: ${q.prompt}`,
+    attempt ? `My Written Attempt: ${attempt}` : "",
+    `Model Answer: ${q.answer}`,
+    `Follow-up Request: ${userFollowUp}`
+  ].filter(Boolean).join("\n\n");
+}
+
+function appendChatBubble(role, text) {
+  const log = document.getElementById("gemini-chat-log");
+  const div = document.createElement("div");
+  div.className = "chat-msg " + role;
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+function sendQuickPrompt(text) {
+  document.getElementById("gemini-input").value = text;
+  askGemini();
+}
+
+function copyAndOpenGemini() {
+  const userQ = document.getElementById("gemini-input").value.trim() ||
+    "Explain the key anatomical relations, RACP clinical correlations, and any high-yield exam pitfalls for this question.";
+  const fullPrompt = buildContextPrompt(userQ);
+  navigator.clipboard.writeText(fullPrompt).then(() => {
+    window.open("https://gemini.google.com/app", "_blank");
+  }).catch(() => {
+    window.open("https://gemini.google.com/app", "_blank");
+  });
+}
+
+function copyFeedQuestionToGemini(id) {
+  const q = saqs.find(item => item.id === id);
+  if (!q) return;
+  const fullPrompt = buildContextPrompt("Explain the anatomical relations, course, and RACP clinical correlations for this question.", q);
+  navigator.clipboard.writeText(fullPrompt).then(() => {
+    window.open("https://gemini.google.com/app", "_blank");
+  }).catch(() => {
+    window.open("https://gemini.google.com/app", "_blank");
+  });
+}
+
+async function askGemini() {
+  const inputEl = document.getElementById("gemini-input");
+  const userText = inputEl.value.trim();
+  if (!userText) return;
+
+  const apiKey = (localStorage.getItem("gemini_api_key") || "").trim();
+  if (!apiKey) {
+    appendChatBubble("user", userText);
+    appendChatBubble("ai", "No Gemini API key saved yet. Click 'Gemini API Key' in the header to add a free Google AI Studio key for direct replies, or click 'Copy & Open in Gemini Web' above to paste this question directly into Gemini.");
+    inputEl.value = "";
+    return;
+  }
+
+  appendChatBubble("user", userText);
+  inputEl.value = "";
+  const loadingBubble = appendChatBubble("ai", "Thinking...");
+
+  const contextualPrompt = chatHistory.length === 0
+    ? buildContextPrompt(userText)
+    : userText;
+
+  chatHistory.push({ role: "user", parts: [{ text: contextualPrompt }] });
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: "You are a concise, high-yield anatomy tutor helping a medical trainee prepare for the RACP Basic Training (Adult Internal Medicine) examinations. Focus on anatomical relations, neurovascular courses, foramina/openings, procedural landmarks, and clinical correlations." }]
+        },
+        contents: chatHistory
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error?.message || "API request failed");
+    }
+
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
+    loadingBubble.textContent = reply;
+    chatHistory.push({ role: "model", parts: [{ text: reply }] });
+  } catch (err) {
+    loadingBubble.textContent = "Error: " + err.message;
+    chatHistory.pop();
+  }
+}
+
+// Endless Generator: Appends 5 new RACP-aligned Anatomy SAQs using Gemini API
+async function generateMoreWithGemini(sourceView) {
+  const apiKey = (localStorage.getItem("gemini_api_key") || "").trim();
+  const activeRegion = sourceView === "feed"
+    ? document.getElementById("feed-region-filter").value
+    : document.getElementById("region-filter").value;
+
+  const regionInstruction = activeRegion === "ALL"
+    ? "across diverse body regions (Head & Neck, Neuroanatomy, Thorax, Abdomen, Pelvis & Perineum, Upper Limb, Lower Limb, Back & Vertebral Column)"
+    : `specifically focused on the body region: ${activeRegion}`;
+
+  if (!apiKey) {
+    const promptForWeb = `Generate 5 new high-yield anatomy Short Answer Questions (SAQs) with structured model answers aligned with the RACP Basic Training (Adult Internal Medicine) Curriculum & Knowledge Guides, ${regionInstruction}. Focus on anatomical boundaries, neurovascular courses, foramina/passages, procedural landmarks (LP, ICC, CVC, paracentesis, arthrocentesis), and organ-system clinical correlations.`;
+    navigator.clipboard.writeText(promptForWeb).catch(() => {});
+    alert("To auto-append endless new questions directly into this page, add your free Google AI Studio API key under 'Gemini API Key' in the header. For now, a prompt to generate 5 new RACP anatomy SAQs has been copied to your clipboard—opening Gemini Web!");
+    window.open("https://gemini.google.com/app", "_blank");
+    return;
+  }
+
+  const btn = document.getElementById("gen-btn-" + sourceView);
+  const originalLabel = btn ? btn.textContent : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Generating 5 RACP SAQs...";
+  }
+
+  const existingPrompts = saqs.slice(0, 25).map(q => q.prompt).join(" | ");
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{
+          role: "user",
+          parts: [{
+            text: `Generate 5 brand-new, high-yield human anatomy Short Answer Questions (SAQs) aligned with the Royal Australasian College of Physicians (RACP) Basic Training Curriculum (Adult Internal Medicine), ${regionInstruction}.
+Do NOT repeat these existing questions: ${existingPrompts}.
+Return ONLY a valid JSON array of 5 objects with keys: "region" (one of: "Head & Neck", "Neuroanatomy", "Thorax", "Abdomen", "Pelvis & Perineum", "Upper Limb", "Lower Limb", "Back & Vertebral Column"), "subtag" (specific anatomical structure), "syllabus" (relevant RACP Theme or Knowledge Guide discipline), "prompt" (clear SAQ asking boundaries, course, relations, passages, or procedural landmarks), and "answer" (structured bullet-point model answer).`
+          }]
+        }],
+        generationConfig: {
+          responseMimeType: "application/json"
+        }
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || "Generation failed");
+
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+    const newItems = JSON.parse(rawText);
+
+    if (Array.isArray(newItems) && newItems.length > 0) {
+      newItems.forEach((item, idx) => {
+        saqs.push({
+          id: "racp-gen-" + Date.now() + "-" + idx,
+          region: item.region || (activeRegion !== "ALL" ? activeRegion : "General Anatomy"),
+          subtag: item.subtag || "RACP Anatomy",
+          syllabus: item.syllabus || "RACP Basic Training",
+          prompt: item.prompt,
+          answer: item.answer
+        });
+      });
+      saveSAQs();
+      applyFilter(false);
+      renderRunningFeed();
+      alert(`Added ${newItems.length} new RACP-aligned anatomy SAQs to your running list!`);
+    }
+  } catch (err) {
+    alert("Could not generate questions: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = originalLabel;
+    }
+  }
+}
+
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+init();
+</script>
+</body>
+</html>
