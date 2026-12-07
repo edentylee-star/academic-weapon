@@ -1090,7 +1090,7 @@ async function askGemini() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        systemInstruction: {
+        system_instruction: {
           parts: [{ text: "You are a concise, high-yield anatomy tutor helping a medical trainee prepare for the RACP Basic Training (Adult Internal Medicine) examinations. Focus on anatomical relations, neurovascular courses, foramina/openings, procedural landmarks, and clinical correlations." }]
         },
         contents: chatHistory
