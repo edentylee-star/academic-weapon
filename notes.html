@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notes</title>
+    <style>
+        body {
+            max-width: 1200px;
+            margin: 80px auto;
+            padding: 0 40px;
+            color: #333;
+            line-height: 1.5;
+            background: #fff;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            min-height: 0;
+            box-sizing: border-box;
+            padding: 8px 24px;
+            margin-bottom: 20px;
+            background: #D4F1E4;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,.1);
+        }
+        h1 { margin: 0; color: #2c3e50; }
+        .note-link {
+            display: inline-block;
+            padding: 14px 20px;
+            color: #2c3e50;
+            font-weight: bold;
+            text-decoration: none;
+            background: #FFB6A3;
+            border-radius: 6px;
+        }
+        .note-link:hover { background: #E88D75; }
+        details {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 10000;
+        }
+        summary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 40px;
+            padding: 0;
+            cursor: pointer;
+            background: #D4F1E4;
+            color: #2c3e50;
+            font-size: 20px;
+            font-weight: bold;
+            border: 1px solid #b6d9c3;
+            border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0,0,0,.15);
+            list-style: none;
+        }
+        summary::-webkit-details-marker { display: none; }
+        summary:hover { background: #FFB6A3; }
+        .menu-links {
+            min-width: 170px;
+            margin-top: 6px;
+            padding: 8px;
+            background: #fff;
+            border: 1px solid #c4e3d0;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.15);
+        }
+        .menu-links a {
+            display: block;
+            padding: 8px;
+            color: #2c3e50;
+            text-decoration: none;
+        }
+        @media (max-width: 600px) {
+            body { margin: 70px auto; padding: 0 18px; }
+            header { padding: 8px 18px; }
+        }
+    </style>
+    <style>
+        body, body * { font-family: Georgia, "Times New Roman", serif !important; }
+    </style>
+</head>
+<body>
+    <details aria-label="Main navigation">
+        <summary aria-label="Toggle navigation"><span aria-hidden="true">&#9776;</span></summary>
+        <div class="menu-links">
+            <a href="index.html">Home</a>
+            <a href="writingtools.html">Writing Tools</a>
+            <a href="bpt.html">MCQ</a>
+            <a href="notes.html">Notes</a>
+        </div>
+    </details>
+    <header>
+        <h1>Notes</h1>
+    </header>
+    <main>
+        <a class="note-link" href="biochem-pathways.html">Biochem Pathways</a>
+    </main>
+</body>
+</html>

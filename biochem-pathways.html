@@ -1,0 +1,2294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Biochemical Pathways Explorer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    #viewport {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 56px);
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f8fafc 70%, #eef2f6 100%);
+    }
+    #viewport.grabbing { cursor: grabbing; }
+
+    #mapSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Interactive SVG styling */
+    .pathway-zone {
+      cursor: pointer;
+      transition: opacity 0.25s ease;
+    }
+    .pathway-zone .zone-halo {
+      fill: transparent;
+      stroke: transparent;
+      stroke-width: 2.5;
+      stroke-dasharray: 8 5;
+      rx: 14;
+      ry: 14;
+      transition: fill 0.2s ease, stroke 0.2s ease;
+    }
+    .pathway-zone:hover .zone-halo {
+      fill: rgba(59, 130, 246, 0.045);
+      stroke: rgba(37, 99, 235, 0.42);
+    }
+    .pathway-zone.active-zone .zone-halo {
+      fill: rgba(37, 99, 235, 0.055);
+      stroke: rgba(37, 99, 235, 0.72);
+      stroke-dasharray: none;
+    }
+
+    .pathway-banner { cursor: pointer; }
+    .pathway-banner:hover rect { filter: brightness(0.92); }
+
+    .reg-enzyme { cursor: pointer; transition: filter 0.15s ease; }
+    .reg-enzyme:hover rect {
+      filter: drop-shadow(0 0 6px rgba(202, 138, 4, 0.68));
+      stroke: #b45309;
+      stroke-width: 2.2;
+    }
+
+    .transporter-node { cursor: pointer; transition: filter 0.15s ease; }
+    .transporter-node:hover rect {
+      fill: #5eead4;
+      stroke: #0f766e;
+      stroke-width: 2;
+    }
+
+    .metabolite-node { cursor: pointer; }
+    .metabolite-node:hover text { fill: #1d4ed8; }
+    .metabolite-node:hover rect.met-bg { fill: #eff6ff; stroke: #60a5fa; }
+
+    /* Semantic Zoom (Level of Detail) */
+    .detail-lod {
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+    #mapSvg.show-detail .detail-lod {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Dimming mode for regulatory enzymes */
+    #mapSvg.reg-focus .non-reg {
+      opacity: 0.2;
+      transition: opacity 0.25s ease;
+    }
+    #mapSvg.reg-focus .reg-enzyme {
+      opacity: 1 !important;
+      filter: drop-shadow(0 0 8px rgba(234, 179, 8, 0.78));
+    }
+
+    /* Dimming non-selected pathway when zoomed in */
+    #mapSvg.dim-others .pathway-zone:not(.active-zone) {
+      opacity: 0.3;
+    }
+    #mapSvg.dim-others .pathway-zone.active-zone {
+      opacity: 1;
+    }
+
+    /* Search pulse ring */
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.9; }
+      70% { transform: scale(1.65); opacity: 0; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.4s ease-out infinite;
+      pointer-events: none;
+    }
+
+    /* Tooltip */
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      max-width: 280px;
+    }
+    #tooltip.show { opacity: 1; transform: translateY(0); }
+
+    /* Detail Drawer */
+    #drawer {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #drawer.closed { transform: translateX(108%); }
+
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+    .thin-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* SVG Text Crispness */
+    svg text { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .met-label { font-size: 11px; font-weight: 600; fill: #0f172a; text-anchor: middle; dominant-baseline: central; }
+    .met-label-sm { font-size: 9.2px; font-weight: 500; fill: #334155; text-anchor: middle; dominant-baseline: central; }
+    .met-label-lg { font-size: 12.5px; font-weight: 700; fill: #0f172a; text-anchor: middle; dominant-baseline: central; }
+    .cofactor { font-size: 8px; font-weight: 600; fill: #475569; }
+    .enz-label { font-size: 8px; font-weight: 600; fill: #334155; font-style: italic; }
+    .enz-detail { font-size: 7.4px; font-weight: 700; fill: #1e3a8a; }
+    .transp-text { font-size: 6.2px; font-weight: 800; fill: #0f4c45; text-anchor: middle; }
+    .reg-text { font-size: 9px; font-weight: 700; fill: #713f12; text-anchor: middle; dominant-baseline: central; }
+    .banner-text { font-size: 13px; font-weight: 700; fill: #ffffff; text-anchor: middle; dominant-baseline: central; letter-spacing: 0.01em; }
+    .compartment-label { font-size: 20px; font-weight: 800; letter-spacing: 0.04em; opacity: 0.85; }
+    .yield-box text { font-size: 8px; font-weight: 600; fill: #1e293b; }
+
+    .arrow { fill: none; stroke: #334155; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .arrow-bold { fill: none; stroke: #0f172a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .arrow-dash { fill: none; stroke: #475569; stroke-width: 1.4; stroke-dasharray: 5 4; stroke-linecap: round; }
+    .arrow-shuttle { fill: none; stroke: #0f766e; stroke-width: 2; stroke-dasharray: 6 3; stroke-linecap: round; }
+    .arrow-folate { fill: none; stroke: #1e293b; stroke-width: 2.3; stroke-dasharray: 4 3; stroke-linecap: round; }
+    .arrow-blue { fill: none; stroke: #2563eb; stroke-width: 1.6; stroke-linecap: round; }
+    .arrow-amber { fill: none; stroke: #b45309; stroke-width: 1.6; stroke-linecap: round; }
+    .arrow-green { fill: none; stroke: #15803d; stroke-width: 1.7; stroke-linecap: round; }
+    .arrow-purple { fill: none; stroke: #6d28d9; stroke-width: 1.7; stroke-linecap: round; }
+
+    html, body, body * { font-family: Georgia, "Times New Roman", serif !important; }
+    html, body { background: #f7fcf8 !important; }
+    body > header { background: #D4F1E4 !important; border-bottom-color: #b6d9c3 !important; }
+    .site-nav {
+      position: relative;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+    .site-nav summary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      cursor: pointer;
+      color: #2c3e50;
+      background: #D4F1E4;
+      border: 1px solid #b6d9c3;
+      border-radius: 6px;
+      list-style: none;
+    }
+    .site-nav summary::-webkit-details-marker { display: none; }
+    .site-nav summary:hover { background: #FFB6A3; }
+    .site-nav-links {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 170px;
+      padding: 8px;
+      background: #fff;
+      border: 1px solid #c4e3d0;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    .site-nav-links a {
+      display: block;
+      padding: 8px 10px;
+      color: #2c3e50;
+      text-decoration: none;
+    }
+    .site-nav-links a:hover { background: #D4F1E4; }
+  </style>
+</head>
+<body class="flex flex-col h-screen bg-slate-100 text-slate-900">
+
+  <!-- Top Navigation Toolbar -->
+  <header class="h-14 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-2 z-40 shrink-0 shadow-sm">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <details class="site-nav" aria-label="Main navigation">
+        <summary aria-label="Toggle navigation"><span aria-hidden="true">&#9776;</span></summary>
+        <div class="site-nav-links">
+          <a href="index.html">Home</a>
+          <a href="writingtools.html">Writing Tools</a>
+          <a href="bpt.html">MCQ</a>
+          <a href="notes.html">Notes</a>
+        </div>
+      </details>
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-600 to-indigo-700 flex items-center justify-center text-white shadow-sm shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="6" r="2.5"></circle>
+          <circle cx="18" cy="6" r="2.5"></circle>
+          <circle cx="12" cy="18" r="2.5"></circle>
+          <path d="M8.5 6h7M7.3 8.2l3.4 7.6M16.7 8.2l-3.4 7.6"></path>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-bold leading-tight text-slate-900 truncate">Biochemical Pathways</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block leading-tight truncate">Zoom in for enzyme steps, transporters &amp; stoichiometry</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-1 justify-end max-w-4xl">
+      <!-- Search -->
+      <div class="relative w-32 sm:w-52 md:w-60">
+        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input id="searchInput" type="text" placeholder="Search pathway, transporter..."
+          class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-sky-500 rounded-lg outline-none transition-colors" />
+        <button id="clearSearch" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700" title="Clear search">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+        <div id="searchResults" class="hidden absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-80 overflow-y-auto thin-scroll z-50 p-1"></div>
+      </div>
+
+      <!-- Pathway Quick Jump -->
+      <select id="pathwaySelect" aria-label="Jump to pathway"
+        class="hidden md:block text-xs font-medium bg-slate-100 hover:bg-slate-200/70 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 outline-none cursor-pointer transition-colors">
+        <option value="">Jump to pathway...</option>
+      </select>
+
+      <!-- Always-Show Details Toggle -->
+      <button id="detailToggle" type="button" title="Always show enzymes, transporters &amp; yields"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 flex items-center gap-1.5 transition-colors shrink-0">
+        <span class="w-2 h-2 rounded-full bg-teal-500 inline-block"></span>
+        <span class="hidden xl:inline">Details</span>
+      </button>
+
+      <!-- Regulatory Enzyme Focus Toggle -->
+      <button id="regToggle" type="button" title="Highlight regulatory enzymes"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 flex items-center gap-1.5 transition-colors shrink-0">
+        <span class="w-2.5 h-2.5 rounded-sm bg-yellow-300 border border-amber-500 inline-block"></span>
+        <span class="hidden lg:inline">Regulatory</span>
+      </button>
+
+      <!-- Zoom Controls -->
+      <div class="flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5 shrink-0">
+        <button id="zoomOutBtn" type="button" title="Zoom out (-)" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-white text-slate-700 transition-colors">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/></svg>
+        </button>
+        <span id="zoomPct" class="text-[11px] font-semibold text-slate-600 w-10 text-center tabular-nums hidden sm:inline-block">100%</span>
+        <button id="zoomInBtn" type="button" title="Zoom in (+)" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-white text-slate-700 transition-colors">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button id="resetBtn" type="button" title="Fit full map (Esc)" class="px-2 h-7 flex items-center justify-center rounded-md hover:bg-white text-slate-700 text-[11px] font-semibold border-l border-slate-200 ml-0.5 transition-colors">
+          Fit
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Interactive Viewport -->
+  <main id="viewport">
+    <!-- Floating Legend (Bottom Left) -->
+    <div id="legend" class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-md px-3 py-2 text-[11px] text-slate-700 flex flex-wrap items-center gap-x-3 gap-y-1 max-w-[75vw]">
+      <span class="flex items-center gap-1.5 font-semibold text-slate-800">
+        <span class="w-3.5 h-2.5 rounded-sm bg-yellow-300 border border-amber-500 inline-block"></span> Regulatory
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="w-3.5 h-2.5 rounded-sm bg-teal-200 border border-teal-700 inline-block"></span> Transporter
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="w-3.5 h-2.5 rounded-sm bg-green-600 inline-block"></span> Calvin Cycle
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="w-3.5 h-2.5 rounded-sm bg-purple-600 inline-block"></span> Anaerobic ETC
+      </span>
+      <span class="hidden sm:inline text-slate-400">Drag · Scroll · Esc to fit</span>
+    </div>
+
+    <!-- LOD Status Indicator (Bottom Right) -->
+    <div id="lodBadge" class="hidden sm:flex absolute bottom-3 right-3 z-20 bg-white/95 backdrop-blur border border-slate-200 rounded-full shadow-md px-3 py-1.5 text-[11px] font-semibold text-slate-600 items-center gap-1.5 transition-colors">
+      <span id="lodDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+      <span id="lodText">Overview (zoom ≥140% for reaction details)</span>
+    </div>
+
+    <!-- Back to Full Map Pill -->
+    <button id="backToOverview" type="button"
+      class="hidden absolute top-3 left-3 z-20 bg-white/95 hover:bg-white border border-slate-200 shadow-md rounded-full pl-2.5 pr-3.5 py-1.5 text-xs font-semibold text-slate-800 flex items-center gap-1.5 transition-all">
+      <svg class="w-3.5 h-3.5 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+      <span>Back to Full Map</span>
+    </button>
+
+    <!-- Slide-over Inspector Drawer -->
+    <aside id="drawer" class="closed absolute top-3 right-3 bottom-3 w-[calc(100vw-24px)] sm:w-96 max-w-md bg-white/98 backdrop-blur border border-slate-200 rounded-2xl shadow-2xl z-30 flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-start justify-between gap-2 bg-slate-50/90">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            <span id="drawerBadge" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">Pathway</span>
+            <span id="drawerComp" class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">Cytosol</span>
+          </div>
+          <h2 id="drawerTitle" class="text-base font-bold text-slate-900 leading-snug">Pathway Name</h2>
+        </div>
+        <button id="closeDrawer" type="button" class="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 transition-colors shrink-0" title="Close panel">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="drawerBody" class="p-4 overflow-y-auto thin-scroll flex-1 space-y-4 text-xs text-slate-700 leading-relaxed"></div>
+    </aside>
+
+    <!-- Hover Tooltip -->
+    <div id="tooltip" class="bg-slate-900/95 text-white rounded-lg px-2.5 py-1.5 shadow-lg text-[11px] leading-snug"></div>
+
+    <!-- MAIN BIOCHEMICAL MAP SVG (1840 x 1460) -->
+    <svg id="mapSvg" viewBox="0 0 1840 1700" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155" />
+        </marker>
+        <marker id="arrBold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1 L 9.2 5 L 0 9 z" fill="#0f172a" />
+        </marker>
+        <marker id="arrTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0f766e" />
+        </marker>
+        <marker id="arrBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563eb" />
+        </marker>
+        <marker id="arrAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#b45309" />
+        </marker>
+        <marker id="arrGreen" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#15803d" />
+        </marker>
+        <marker id="arrPurple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#6d28d9" />
+        </marker>
+
+        <linearGradient id="mitoOuterGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f7d6b5" />
+          <stop offset="100%" stop-color="#eec298" />
+        </linearGradient>
+        <linearGradient id="mitoInnerGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fffdf2" />
+          <stop offset="50%" stop-color="#fefce8" />
+          <stop offset="100%" stop-color="#fdf8dc" />
+        </linearGradient>
+        <linearGradient id="erGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e0f2fe" />
+          <stop offset="100%" stop-color="#bae6fd" />
+        </linearGradient>
+        <linearGradient id="stromaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f0fdf4" />
+          <stop offset="100%" stop-color="#dcfce7" />
+        </linearGradient>
+        <linearGradient id="anaeroGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#faf5ff" />
+          <stop offset="100%" stop-color="#f3e8ff" />
+        </linearGradient>
+        <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.12" />
+        </filter>
+        <filter id="bannerShadow" x="-8%" y="-15%" width="116%" height="140%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0369a1" flood-opacity="0.22" />
+        </filter>
+      </defs>
+
+      <!-- FULL BACKGROUND -->
+      <rect x="0" y="0" width="1840" height="1700" fill="#fbfdff" />
+
+      <!-- 0. TOP ZONE: DIGESTION & INTESTINAL ABSORPTION -->
+      <g class="pathway-zone" data-pathway="diet">
+        <rect x="24" y="14" width="1792" height="212" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" />
+        <rect class="zone-halo" x="24" y="14" width="1792" height="212" />
+        <g class="pathway-banner" data-pathway="diet" transform="translate(42, 24)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="388" height="28" rx="8" fill="#334155" />
+          <text x="194" y="14" class="banner-text" style="font-size:11.5px">DIET: Digestion, Intestinal Absorption &amp; Transport</text>
+        </g>
+        <text x="452" y="38" style="font-size:9.5px;font-weight:700;fill:#64748b;dominant-baseline:central">GI Lumen → Brush Border → Enterocyte → Portal Blood / Lymphatic Lacteal</text>
+
+        <!-- PROTEIN DIGESTION & ABSORPTION -->
+        <g transform="translate(42, 62)">
+          <rect x="0" y="0" width="560" height="150" rx="12" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5" />
+          <text x="12" y="18" style="font-size:10.5px;font-weight:800;fill:#0f766e">1. PROTEIN → Amino Acids &amp; Peptides</text>
+          <text x="12" y="36" style="font-size:8.6px;font-weight:600;fill:#1e293b"><tspan fill="#0f766e">Stomach:</tspan> Pepsinogen → HCl → <tspan font-weight="700">Pepsin</tspan> → Large polypeptides</text>
+          <text x="12" y="52" style="font-size:8.6px;font-weight:600;fill:#1e293b"><tspan fill="#0f766e">SI Lumen:</tspan> Trypsinogen → Enteropeptidase → <tspan font-weight="700">Trypsin</tspan> (Chymo., Elast., Carboxypept.)</text>
+          <text x="12" y="68" style="font-size:8.6px;font-weight:600;fill:#1e293b"><tspan fill="#0f766e">Brush Border:</tspan> Aminopeptidases &amp; Dipeptidases → Di-/Tripeptides + Free AAs</text>
+          <!-- Enterocyte Absorption Transporters -->
+          <g class="transporter-node" data-transporter="pept1" transform="translate(12, 78)">
+            <rect x="0" y="0" width="128" height="24" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.2" />
+            <text x="64" y="12" class="transp-text" style="font-size:7px;dominant-baseline:central">PEPT1 (H⁺/di-tripeptide)</text>
+          </g>
+          <g class="transporter-node" data-transporter="na_aa" transform="translate(148, 78)">
+            <rect x="0" y="0" width="128" height="24" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.2" />
+            <text x="64" y="12" class="transp-text" style="font-size:7px;dominant-baseline:central">Na⁺-AA Symporters</text>
+          </g>
+          <text x="288" y="90" style="font-size:8.2px;font-weight:700;fill:#0f766e;dominant-baseline:central">→ Portal blood (free AAs)</text>
+          <text x="12" y="120" style="font-size:8.4px;font-weight:600;fill:#1e293b">Liver: Transamination → Glutamate → GDH (NH₄⁺) → <tspan fill="#b45309">Alanine (blood→liver) → Urea Cycle</tspan></text>
+          <text x="12" y="136" style="font-size:8.1px;fill:#475569">Carbon skeletons → CO₂+H₂O · Acetyl-CoA / Ketone bodies · Glucose</text>
+        </g>
+
+        <!-- LIPID DIGESTION & ABSORPTION -->
+        <g transform="translate(626, 62)">
+          <rect x="0" y="0" width="576" height="150" rx="12" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5" />
+          <text x="12" y="18" style="font-size:10.5px;font-weight:800;fill:#b45309">2. FATS / LIPIDS → Micelles → Chylomicrons</text>
+          <text x="12" y="36" style="font-size:8.6px;font-weight:600;fill:#1e293b"><tspan fill="#b45309">SI Lumen:</tspan> Bile salts (emulsify) + <tspan font-weight="700">Pancreatic lipase + Colipase</tspan> → 2-MAG + 2× FFA</text>
+          <text x="12" y="52" style="font-size:8.6px;font-weight:600;fill:#1e293b"><tspan fill="#b45309">Mixed Micelles</tspan> ferry lipids across unstirred water layer to brush border</text>
+          <!-- Apical lipid transporters -->
+          <g class="transporter-node" data-transporter="npc1l1" transform="translate(12, 62)">
+            <rect x="0" y="0" width="128" height="24" rx="5" fill="#fde68a" stroke="#b45309" stroke-width="1.2" />
+            <text x="64" y="12" class="transp-text" style="font-size:7px;fill:#78350f;dominant-baseline:central">NPC1L1 (Cholesterol)</text>
+          </g>
+          <g class="transporter-node" data-transporter="cd36" transform="translate(148, 62)">
+            <rect x="0" y="0" width="128" height="24" rx="5" fill="#fde68a" stroke="#b45309" stroke-width="1.2" />
+            <text x="64" y="12" class="transp-text" style="font-size:7px;fill:#78350f;dominant-baseline:central">CD36 / FATP (LCFA)</text>
+          </g>
+          <text x="288" y="74" style="font-size:8px;font-weight:600;fill:#92400e;dominant-baseline:central">SCFA/MCFA → Portal blood directly</text>
+          <text x="12" y="102" style="font-size:8.4px;font-weight:600;fill:#1e293b"><tspan fill="#b45309">Enterocyte sER:</tspan> Re-esterify → TAG + ApoB-48 → <tspan font-weight="700">Chylomicrons → Lymphatic lacteal</tspan></text>
+          <text x="12" y="120" style="font-size:8.4px;font-weight:600;fill:#1e293b"><tspan fill="#b45309">Tissues / Adipose:</tspan> LPL / HSL → 3× FFA (bound to albumin) + Glycerol (→ DHAP)</text>
+          <text x="12" y="136" style="font-size:8.1px;fill:#475569">FFA → Fatty acyl-CoA synthetase (+2 ATP eq.) → CPT-I / CACT / CPT-II → β-Oxidation</text>
+        </g>
+
+        <!-- CARBOHYDRATE DIGESTION & ABSORPTION -->
+        <g transform="translate(1226, 62)">
+          <rect x="0" y="0" width="570" height="150" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+          <text x="12" y="18" style="font-size:10.5px;font-weight:800;fill:#1d4ed8">3. CARBOHYDRATES → Monosaccharides → Blood</text>
+          <text x="12" y="36" style="font-size:8.6px;font-weight:600;fill:#1e293b"><tspan fill="#1d4ed8">Mouth + SI Lumen:</tspan> Starch → <tspan font-weight="700">α-Amylase</tspan> → Maltose, Maltotriose, α-limit dextrins</text>
+          <text x="12" y="52" style="font-size:8.6px;font-weight:600;fill:#1e293b"><tspan fill="#1d4ed8">Brush Border:</tspan> Maltase, Sucrase, Lactase, Isomaltase → Glucose, Galactose, Fructose</text>
+          <!-- Apical & Basolateral Carb Transporters -->
+          <g class="transporter-node" data-transporter="sglt1" transform="translate(12, 66)">
+            <rect x="0" y="0" width="142" height="26" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.2" />
+            <text x="71" y="13" class="transp-text" style="font-size:7px;dominant-baseline:central">SGLT1 (Na⁺-Glc/Gal)</text>
+          </g>
+          <g class="transporter-node" data-transporter="glut5" transform="translate(162, 66)">
+            <rect x="0" y="0" width="118" height="26" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.2" />
+            <text x="59" y="13" class="transp-text" style="font-size:7px;dominant-baseline:central">GLUT5 (Fructose)</text>
+          </g>
+          <text x="292" y="79" style="font-size:8.2px;font-weight:700;fill:#1d4ed8;dominant-baseline:central">Apical → Enterocyte</text>
+          <g class="transporter-node" data-transporter="glut2_bl" transform="translate(12, 102)">
+            <rect x="0" y="0" width="180" height="26" rx="5" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.2" />
+            <text x="90" y="13" class="transp-text" style="font-size:7px;fill:#1e3a8a;dominant-baseline:central">GLUT2 (Basolateral → Blood)</text>
+          </g>
+          <text x="204" y="115" style="font-size:8.2px;font-weight:600;fill:#1e3a8a;dominant-baseline:central">Portal vein → Liver &amp; tissues (GLUT1–4)</text>
+          <text x="12" y="142" style="font-size:8px;fill:#475569">Note: SGLT1 relies on basolateral Na⁺/K⁺-ATPase gradient (secondary active transport).</text>
+        </g>
+
+        <path d="M 110 226 L 110 246" class="arrow-dash" marker-end="url(#arr)" />
+        <path d="M 914 226 L 914 246" class="arrow-dash" marker-end="url(#arr)" />
+        <path d="M 1510 226 L 1510 246" class="arrow-dash" marker-end="url(#arr)" />
+      </g>
+
+            <!-- MAIN SHIFTED CELL MAP GROUP -->
+      <g id="shiftedMap" transform="translate(0, 240)">
+      <!-- BACKDROP & COMPARTMENTS -->
+      <g id="layer-backdrop">
+        <text x="275" y="388" class="compartment-label" fill="#0284c7" opacity="0.24">CYTOSOL</text>
+
+        <!-- Regulatory Enzyme Badge (Top Left) -->
+        <g transform="translate(36, 28)">
+          <rect x="0" y="0" width="190" height="44" rx="10" fill="#fefce8" stroke="#facc15" stroke-width="1.5" />
+          <rect x="10" y="10" width="44" height="24" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="32" y="22" class="reg-text" style="font-size:8px">ENZ</text>
+          <text x="64" y="17" style="font-size:10.5px;font-weight:700;fill:#713f12">Regulatory enzyme</text>
+          <text x="64" y="30" style="font-size:8.5px;font-weight:500;fill:#a16207">Click any pill to inspect</text>
+        </g>
+
+        <!-- Endoplasmic Reticulum (G6Pase box) -->
+        <g transform="translate(206, 232)">
+          <rect x="0" y="0" width="144" height="54" rx="12" fill="url(#erGrad)" stroke="#38bdf8" stroke-width="1.8" />
+          <rect x="26" y="10" width="92" height="24" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.2" class="reg-enzyme" data-enzyme="g6pase" />
+          <text x="72" y="22" class="reg-text" style="font-size:7.6px">G6Pase (ER)</text>
+          <text x="72" y="44" style="font-size:8px;font-weight:600;fill:#0369a1;text-anchor:middle">Endoplasmic reticulum</text>
+        </g>
+
+        <!-- Plasma Membrane GLUT Transporter (left of Glucose) -->
+        <g class="transporter-node detail-lod" data-transporter="glut" transform="translate(208, 173)">
+          <rect x="0" y="0" width="54" height="28" rx="6" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+          <text x="27" y="11" class="transp-text" style="font-size:7.5px">GLUT</text>
+          <text x="27" y="21" class="transp-text" style="font-size:5.8px">1/2/3/4</text>
+        </g>
+        <path d="M 263 187 L 278 187" class="arrow-shuttle detail-lod" marker-end="url(#arrTeal)" marker-start="url(#arrTeal)" />
+
+        <!-- MCT Lactate Transporter -->
+        <g class="transporter-node detail-lod" data-transporter="mct" transform="translate(302, 574)">
+          <rect x="0" y="0" width="46" height="24" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.3" />
+          <text x="23" y="10" class="transp-text" style="font-size:7px">MCT</text>
+          <text x="23" y="19" class="transp-text" style="font-size:5.5px">H⁺/Lac</text>
+        </g>
+        <path d="M 350 586 L 364 586" class="arrow-shuttle detail-lod" marker-end="url(#arrTeal)" marker-start="url(#arrTeal)" />
+
+        <!-- MITOCHONDRION COMPARTMENT -->
+        <g id="mitochondrion-bg">
+          <rect x="176" y="646" width="1610" height="474" rx="46" ry="46" fill="url(#mitoOuterGrad)" stroke="#d9a06a" stroke-width="3" />
+          <rect x="196" y="666" width="1570" height="434" rx="34" ry="34" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.5" />
+          <rect x="214" y="684" width="1534" height="398" rx="26" ry="26" fill="#f3c6bd" stroke="#dc9a8e" stroke-width="2" />
+          <rect x="232" y="702" width="1498" height="362" rx="18" ry="18" fill="url(#mitoInnerGrad)" stroke="#e5c8a8" stroke-width="1.2" />
+
+          <text x="258" y="1008" style="font-size:18px;font-weight:800;fill:#9a3412;opacity:0.42;letter-spacing:0.04em">MITOCHONDRION</text>
+          <text x="252" y="1044" style="font-size:8.5px;font-weight:600;fill:#78350f">Matrix</text>
+          <text x="252" y="1076" style="font-size:8.5px;font-weight:600;fill:#9f1239">Inner membrane</text>
+          <text x="252" y="1093" style="font-size:8.5px;font-weight:600;fill:#475569">Intermembrane space</text>
+          <text x="252" y="1110" style="font-size:8.5px;font-weight:600;fill:#92400e">Outer membrane</text>
+
+          <!-- CLICKABLE MITOCHONDRIAL MEMBRANE TRANSPORTERS -->
+          <g class="transporter-node" data-transporter="malate_akg">
+            <rect x="308" y="644" width="26" height="60" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+            <text x="321" y="674" class="transp-text" transform="rotate(-90 321 674)">OGC · Mal/αKG</text>
+          </g>
+          <g class="transporter-node" data-transporter="mpc">
+            <rect x="494" y="644" width="26" height="60" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+            <text x="507" y="674" class="transp-text" transform="rotate(-90 507 674)">MPC · Pyr/H⁺</text>
+          </g>
+          <g class="transporter-node" data-transporter="cic">
+            <rect x="688" y="644" width="26" height="60" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+            <text x="701" y="674" class="transp-text" transform="rotate(-90 701 674)">CIC · Cit/Mal</text>
+          </g>
+          <g class="transporter-node" data-transporter="cact">
+            <rect x="1077" y="644" width="28" height="60" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+            <text x="1091" y="674" class="transp-text" transform="rotate(-90 1091 674)">CACT · Carnitine</text>
+          </g>
+          <g class="transporter-node" data-transporter="ornt1">
+            <rect x="1348" y="644" width="26" height="60" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+            <text x="1361" y="674" class="transp-text" transform="rotate(-90 1361 674)">ORNT1 · Cit</text>
+          </g>
+          <g class="transporter-node" data-transporter="ornt1">
+            <rect x="1416" y="644" width="26" height="60" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+            <text x="1429" y="674" class="transp-text" transform="rotate(-90 1429 674)">ORNT1 · Orn</text>
+          </g>
+          <!-- ANT (ADP/ATP translocase) & PiC near ATP Synthase -->
+          <g class="transporter-node detail-lod" data-transporter="ant">
+            <rect x="1010" y="1062" width="44" height="40" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+            <text x="1032" y="1078" class="transp-text" style="font-size:7px">ANT</text>
+            <text x="1032" y="1090" class="transp-text" style="font-size:5.6px">ADP/ATP</text>
+          </g>
+          <g class="transporter-node detail-lod" data-transporter="pic">
+            <rect x="1062" y="1062" width="38" height="40" rx="5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.4" />
+            <text x="1081" y="1078" class="transp-text" style="font-size:7px">PiC</text>
+            <text x="1081" y="1090" class="transp-text" style="font-size:5.6px">Pᵢ / H⁺</text>
+          </g>
+        </g>
+
+        <!-- Cross-pathway Connectors -->
+        <g id="layer-connectors" class="non-reg">
+          <path d="M 526 205 L 598 138" class="arrow" marker-end="url(#arr)" />
+          <path d="M 672 195 L 672 250 L 538 250" class="arrow-dash" marker-end="url(#arr)" />
+          <path d="M 790 250 L 790 315 L 535 315" class="arrow-dash" marker-end="url(#arr)" />
+          <path d="M 507 596 L 507 720" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 321 756 L 321 572 L 420 572" class="arrow-shuttle" marker-end="url(#arrTeal)" marker-start="url(#arrTeal)" />
+          <path d="M 650 778 L 701 778 L 701 552" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 1110 475 L 1110 580 L 1091 580 L 1091 720" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 701 495 L 701 445" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1345 148 L 1280 148 L 1280 392 L 1225 392" class="arrow-folate" marker-end="url(#arrBold)" />
+          <path d="M 1225 462 L 1298 462 L 1298 355" class="arrow-folate" marker-end="url(#arrBold)" />
+          <path d="M 140 936 L 235 936 L 555 936 L 580 915" class="arrow-dash" marker-end="url(#arr)" />
+          <path d="M 1361 735 L 1361 595" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 1429 595 L 1429 735" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 940 165 L 1440 165 L 1440 62 L 1475 62" class="arrow-dash" marker-end="url(#arr)" />
+          <path d="M 555 928 L 555 985 L 635 985" class="arrow-blue" marker-end="url(#arrBlue)" />
+          <path d="M 915 865 L 915 985 L 820 985" class="arrow-blue" marker-end="url(#arrBlue)" />
+          <path d="M 915 765 L 650 765" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 790 790 L 790 822" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1510 562 L 1510 740" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1585 562 L 1585 740" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1660 562 L 1660 740" class="arrow" marker-end="url(#arr)" />
+          <path d="M 86 588 L 86 645" class="arrow" marker-end="url(#arr)" />
+        </g>
+      </g>
+
+      <!-- 1. GLYCOGEN METABOLISM (Glycogenesis & Glycogenolysis) -->
+      <g class="pathway-zone" data-pathway="glycogen">
+        <rect class="zone-halo" x="242" y="18" width="322" height="198" />
+        <g class="pathway-banner" data-pathway="glycogen" transform="translate(260, 24)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="166" height="28" rx="8" fill="#0284c7" />
+          <text x="83" y="14" class="banner-text" style="font-size:12px">Glycogen Metabolism</text>
+        </g>
+        <g class="metabolite-node" data-met="glycogen">
+          <rect class="met-bg" x="260" y="92" width="84" height="26" rx="6" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="302" y="105" class="met-label-lg" style="font-size:11.5px">Glycogen</text>
+        </g>
+        <g class="metabolite-node" data-met="g1p">
+          <rect class="met-bg" x="458" y="114" width="90" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="503" y="126" class="met-label">Glucose-1-P</text>
+        </g>
+        <g class="metabolite-node" data-met="udpg">
+          <rect class="met-bg" x="444" y="68" width="94" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="491" y="79" class="met-label-sm">UDP-glucose</text>
+        </g>
+        <g class="metabolite-node" data-met="g6p">
+          <rect class="met-bg" x="456" y="190" width="94" height="26" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4" />
+          <text x="503" y="203" class="met-label">Glucose-6-P</text>
+        </g>
+        <g class="metabolite-node" data-met="glucose">
+          <rect class="met-bg" x="280" y="176" width="76" height="26" rx="6" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.4" />
+          <text x="318" y="189" class="met-label-lg" style="font-size:12px">Glucose</text>
+        </g>
+        <g class="non-reg">
+          <path d="M 346 98 L 456 122" class="arrow" marker-end="url(#arr)" />
+          <path d="M 456 126 L 346 108" class="arrow-dash" marker-end="url(#arr)" />
+          <path d="M 498 112 L 498 92" class="arrow" marker-end="url(#arr)" />
+          <path d="M 442 78 Q 370 68 318 90" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 503 139 L 503 188" class="arrow" marker-end="url(#arr)" marker-start="url(#arr)" />
+          <path d="M 358 189 L 454 202" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 454 208 L 358 242" class="arrow-dash" marker-end="url(#arr)" />
+        </g>
+        <!-- LOD Reaction details -->
+        <g class="detail-lod">
+          <text x="510" y="164" class="enz-detail">Phosphoglucomutase</text>
+          <text x="507" y="102" class="enz-detail">UDP-Glc PPase</text>
+          <text x="507" y="111" class="cofactor">UTP → PPᵢ</text>
+          <text x="294" y="128" class="enz-detail">Debranching enz.</text>
+          <text x="388" y="152" class="cofactor">+ Pᵢ (glycogenolysis)</text>
+          <text x="386" y="198" class="cofactor">ATP → ADP</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="glycogen_synthase" transform="translate(362, 50)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="96" height="22" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="48" y="11" class="reg-text">Glycogen synthase</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="glycogen_phosphorylase" transform="translate(352, 114)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="102" height="26" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="51" y="9" class="reg-text">Glycogen</text>
+          <text x="51" y="19" class="reg-text">phosphorylase</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="hexokinase" transform="translate(372, 160)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="88" height="26" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="44" y="8" class="reg-text" style="font-size:8px">Glucokinase /</text>
+          <text x="44" y="18" class="reg-text" style="font-size:8px">Hexokinase</text>
+        </g>
+      </g>
+
+      <!-- 2. PENTOSE PHOSPHATE PATHWAY -->
+      <g class="pathway-zone" data-pathway="ppp">
+        <rect class="zone-halo" x="576" y="18" width="388" height="272" />
+        <g class="pathway-banner" data-pathway="ppp" transform="translate(658, 26)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="232" height="42" rx="9" fill="#0284c7" />
+          <text x="116" y="15" class="banner-text" style="font-size:12.5px">Pentose Phosphate Pathway</text>
+          <text x="116" y="30" style="font-size:9px;fill:#e0f2fe;text-anchor:middle;font-weight:500">(Hexose Monophosphate Shunt)</text>
+        </g>
+        <g class="metabolite-node" data-met="6pgl">
+          <rect class="met-bg" x="598" y="122" width="96" height="28" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="646" y="131" class="met-label-sm">6-Phosphoglucono-</text>
+          <text x="646" y="142" class="met-label-sm">δ-lactone</text>
+        </g>
+        <g class="metabolite-node" data-met="6pg">
+          <rect class="met-bg" x="720" y="124" width="98" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="769" y="136" class="met-label-sm">6-Phosphogluconate</text>
+        </g>
+        <g class="metabolite-node" data-met="ru5p">
+          <rect class="met-bg" x="854" y="124" width="90" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="899" y="136" class="met-label">Ribulose-5-P</text>
+        </g>
+        <g class="metabolite-node" data-met="xu5p">
+          <rect class="met-bg" x="794" y="180" width="76" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="832" y="192" class="met-label-sm">Xylulose-5-P</text>
+        </g>
+        <g class="metabolite-node" data-met="r5p">
+          <rect class="met-bg" x="880" y="180" width="70" height="24" rx="5" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2" />
+          <text x="915" y="192" class="met-label">Ribose-5-P</text>
+        </g>
+        <g class="metabolite-node" data-met="s7p">
+          <rect class="met-bg" x="738" y="232" width="92" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="784" y="244" class="met-label-sm">Sedoheptulose-7-P</text>
+        </g>
+        <g class="metabolite-node" data-met="e4p">
+          <rect class="met-bg" x="626" y="232" width="84" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="668" y="244" class="met-label-sm">Erythrose-4-P</text>
+        </g>
+        <g class="non-reg">
+          <path d="M 696 136 L 718 136" class="arrow" marker-end="url(#arr)" />
+          <path d="M 820 136 L 852 136" class="arrow" marker-end="url(#arr)" />
+          <path d="M 885 150 L 840 178" class="arrow" marker-end="url(#arr)" />
+          <path d="M 908 150 L 912 178" class="arrow" marker-end="url(#arr)" />
+          <path d="M 870 204 L 810 230" class="arrow" marker-end="url(#arr)" />
+          <path d="M 736 244 L 712 244" class="arrow" marker-end="url(#arr)" />
+          <text x="824" y="114" class="cofactor">NADP⁺ → NADPH + CO₂</text>
+          <text x="604" y="113" class="cofactor">NADP⁺ → NADPH</text>
+        </g>
+        <!-- LOD PPP enzyme steps & yield -->
+        <g class="detail-lod">
+          <text x="706" y="158" class="enz-detail" text-anchor="middle">Lactonase</text>
+          <text x="836" y="158" class="enz-detail" text-anchor="middle">6-PG DH</text>
+          <text x="815" y="168" class="enz-detail">Epimerase</text>
+          <text x="912" y="168" class="enz-detail">Isomerase</text>
+          <text x="822" y="218" class="enz-detail">Transketolase (TPP)</text>
+          <text x="720" y="268" class="enz-detail" text-anchor="middle">Transaldolase</text>
+          <g class="yield-box" transform="translate(592, 168)">
+            <rect x="0" y="0" width="128" height="44" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1" />
+            <text x="8" y="13" style="font-weight:800;fill:#1e40af">Net (per G6P):</text>
+            <text x="8" y="25">2 NADPH + H⁺ + CO₂</text>
+            <text x="8" y="37">+ Ribose-5-P</text>
+          </g>
+        </g>
+        <g class="reg-enzyme" data-enzyme="g6pd" transform="translate(592, 68)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="102" height="32" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="51" y="10" class="reg-text" style="font-size:8.2px">Glucose-6-phosphate</text>
+          <text x="51" y="21" class="reg-text" style="font-size:8.2px">dehydrogenase</text>
+        </g>
+      </g>
+
+      <!-- 3. GLYCOLYSIS & GLUCONEOGENESIS -->
+      <g class="pathway-zone" data-pathway="glycolysis">
+        <rect class="zone-halo" x="348" y="220" width="254" height="402" />
+        <g class="pathway-banner" data-pathway="glycolysis" transform="translate(358, 336)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="94" height="36" rx="8" fill="#0284c7" />
+          <text x="47" y="13" class="banner-text" style="font-size:11.5px">Glycolysis</text>
+          <text x="47" y="26" style="font-size:8px;fill:#e0f2fe;text-anchor:middle;font-weight:600">&amp; Gluconeogenesis</text>
+        </g>
+        <g class="metabolite-node" data-met="f6p">
+          <rect class="met-bg" x="456" y="242" width="94" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="503" y="254" class="met-label">Fructose-6-P</text>
+        </g>
+        <g class="metabolite-node" data-met="f16bp">
+          <rect class="met-bg" x="450" y="298" width="106" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="503" y="310" class="met-label">Fructose-1,6-BP</text>
+        </g>
+        <g class="metabolite-node" data-met="dhap">
+          <rect class="met-bg" x="380" y="392" width="60" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="410" y="404" class="met-label">DHAP</text>
+        </g>
+        <g class="metabolite-node" data-met="g3p">
+          <rect class="met-bg" x="456" y="392" width="96" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="504" y="404" class="met-label">GAP (G3P)</text>
+        </g>
+        <g class="metabolite-node" data-met="13bpg">
+          <rect class="met-bg" x="456" y="438" width="96" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="504" y="449" class="met-label-sm">1,3-BPG</text>
+        </g>
+        <g class="metabolite-node" data-met="3pg">
+          <rect class="met-bg" x="456" y="476" width="96" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="504" y="487" class="met-label-sm">3-PG</text>
+        </g>
+        <g class="metabolite-node" data-met="2pg">
+          <rect class="met-bg" x="456" y="512" width="96" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="504" y="523" class="met-label-sm">2-PG</text>
+        </g>
+        <g class="metabolite-node" data-met="pep">
+          <rect class="met-bg" x="464" y="544" width="80" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="504" y="555" class="met-label">PEP</text>
+        </g>
+        <g class="metabolite-node" data-met="pyruvate">
+          <rect class="met-bg" x="458" y="576" width="92" height="26" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+          <text x="504" y="589" class="met-label-lg" style="font-size:12px">Pyruvate</text>
+        </g>
+        <g class="metabolite-node" data-met="lactate">
+          <rect class="met-bg" x="366" y="578" width="60" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="396" y="589" class="met-label">Lactate</text>
+        </g>
+        <g class="non-reg">
+          <path d="M 503 218 L 503 240" class="arrow" marker-end="url(#arr)" />
+          <path d="M 503 268 L 503 296" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 488 324 L 418 390" class="arrow" marker-end="url(#arr)" />
+          <path d="M 503 324 L 503 390" class="arrow" marker-end="url(#arr)" />
+          <path d="M 442 404 L 454 404" class="arrow" marker-end="url(#arr)" marker-start="url(#arr)" />
+          <path d="M 504 418 L 504 436" class="arrow" marker-end="url(#arr)" />
+          <path d="M 504 462 L 504 474" class="arrow" marker-end="url(#arr)" />
+          <path d="M 504 500 L 504 510" class="arrow" marker-end="url(#arr)" />
+          <path d="M 504 536 L 504 542" class="arrow" marker-end="url(#arr)" />
+          <path d="M 504 568 L 504 574" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 456 589 L 428 589" class="arrow" marker-end="url(#arr)" marker-start="url(#arr)" />
+        </g>
+        <!-- LOD Enzyme details & net gain -->
+        <g class="detail-lod">
+          <text x="510" y="232" class="enz-detail">PGI (isomerase)</text>
+          <text x="512" y="362" class="enz-detail">Aldolase</text>
+          <text x="448" y="385" class="enz-detail" text-anchor="middle">TPI</text>
+          <text x="556" y="427" class="enz-detail">GAPDH · 2NAD⁺→2NADH</text>
+          <text x="556" y="468" class="enz-detail">PGK · 2ADP→2ATP</text>
+          <text x="556" y="505" class="enz-detail">PGM</text>
+          <text x="556" y="538" class="enz-detail">Enolase</text>
+          <text x="435" y="608" class="enz-detail">LDH (NADH→NAD⁺)</text>
+          <g class="yield-box" transform="translate(356, 422)">
+            <rect x="0" y="0" width="90" height="54" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1" />
+            <text x="7" y="13" style="font-weight:800;fill:#1e40af">Net / Glucose:</text>
+            <text x="7" y="26">• 2 Pyruvate</text>
+            <text x="7" y="37">• 2 ATP</text>
+            <text x="7" y="48">• 2 NADH</text>
+          </g>
+          <g class="yield-box" transform="translate(356, 482)">
+            <rect x="0" y="0" width="90" height="32" rx="6" fill="#fdf2f8" stroke="#f472b6" stroke-width="1" />
+            <text x="7" y="12" style="font-weight:800;fill:#9d174d">GNG Cost / Glc:</text>
+            <text x="7" y="24">4 ATP·2 GTP·2 NADH</text>
+          </g>
+        </g>
+        <g class="reg-enzyme" data-enzyme="fbpase1" transform="translate(362, 260)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="90" height="28" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="45" y="9" class="reg-text" style="font-size:8.2px">Fructose-1,6-</text>
+          <text x="45" y="20" class="reg-text" style="font-size:8.2px">bisphosphatase</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="pfk1" transform="translate(520, 268)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="70" height="26" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="35" y="9" class="reg-text" style="font-size:8.5px">PFK-1</text>
+          <text x="35" y="19" class="reg-text" style="font-size:6.8px">(ATP → ADP)</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="pepck" transform="translate(358, 520)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="92" height="26" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="46" y="9" class="reg-text" style="font-size:8px">PEPCK (GTP)</text>
+          <text x="46" y="19" class="reg-text" style="font-size:7px">OAA → PEP + CO₂</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="pk" transform="translate(520, 540)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="72" height="24" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="36" y="8" class="reg-text" style="font-size:7.6px">Pyruvate K</text>
+          <text x="36" y="17" class="reg-text" style="font-size:6.6px">(2ADP→2ATP)</text>
+        </g>
+      </g>
+
+      <!-- 4. FATTY ACID & CHOLESTEROL SYNTHESIS -->
+      <g class="pathway-zone" data-pathway="fa_synthesis">
+        <rect class="zone-halo" x="614" y="294" width="540" height="318" />
+        <g class="pathway-banner" data-pathway="fa_synthesis" transform="translate(894, 304)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="176" height="28" rx="8" fill="#0284c7" />
+          <text x="88" y="14" class="banner-text" style="font-size:12.5px">Fatty Acid Synthesis</text>
+        </g>
+        <g class="metabolite-node" data-met="acetyl_coa_cyt">
+          <rect class="met-bg" x="656" y="528" width="90" height="26" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4" />
+          <text x="701" y="541" class="met-label">Acetyl-CoA</text>
+        </g>
+        <g class="metabolite-node" data-met="malonyl_coa">
+          <rect class="met-bg" x="778" y="492" width="90" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="823" y="504" class="met-label">Malonyl-CoA</text>
+        </g>
+        <g class="metabolite-node" data-met="cholesterol">
+          <rect class="met-bg" x="628" y="394" width="84" height="26" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.3" />
+          <text x="670" y="407" class="met-label">Cholesterol</text>
+        </g>
+        <g class="metabolite-node" data-met="hmg_coa_cyt">
+          <rect class="met-bg" x="654" y="458" width="88" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" />
+          <text x="698" y="470" class="met-label-sm">HMG-CoA</text>
+        </g>
+        <g class="metabolite-node" data-met="palmitate">
+          <rect class="met-bg" x="1062" y="438" width="80" height="26" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.3" />
+          <text x="1102" y="451" class="met-label">Palmitate (C₁₆)</text>
+        </g>
+        <g class="metabolite-node" data-met="tag">
+          <rect class="met-bg" x="1044" y="514" width="96" height="28" rx="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" />
+          <text x="1092" y="523" class="met-label">Triacylglycerol</text>
+          <text x="1092" y="535" class="met-label-sm" style="font-size:8px">(Tripalmitin)</text>
+        </g>
+        <g class="non-reg">
+          <path d="M 748 538 L 776 508" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 701 456 L 701 422" class="arrow-amber" marker-end="url(#arrAmber)" />
+          <path d="M 868 504 L 910 504 L 910 385" class="arrow" marker-end="url(#arr)" />
+          <path d="M 910 385 C 910 360, 938 360, 938 385 L 938 450 C 938 472, 962 472, 962 450 L 962 385 C 962 360, 990 360, 990 385 L 990 450 C 990 472, 1014 472, 1014 450 L 1014 385 C 1014 360, 1042 360, 1042 385 L 1042 450 L 1060 450" class="arrow-amber" marker-end="url(#arrAmber)" />
+          <path d="M 1084 466 L 1084 512" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1102 512 L 1102 466" class="arrow-dash" marker-end="url(#arr)" />
+        </g>
+        <!-- LOD FAS steps -->
+        <g class="detail-lod">
+          <text x="976" y="348" class="cofactor" text-anchor="middle">C₄ → C₆ → C₈ → C₁₂ → C₁₄ → C₁₆</text>
+          <text x="976" y="482" class="enz-detail" text-anchor="middle">FAS: Condense (KS) · Reduce (NADPH) · Dehydrate · Reduce</text>
+          <text x="1034" y="494" class="enz-detail">Esterification</text>
+          <text x="1116" y="494" class="enz-detail">Lipolysis</text>
+          <text x="822" y="482" class="cofactor" text-anchor="middle">Committed step · ATP → ADP + Pᵢ</text>
+          <text x="1102" y="424" class="enz-detail" text-anchor="middle">Mod: elongation &amp; desaturation</text>
+          <text x="701" y="572" class="enz-detail" text-anchor="middle">Malate → Pyr (+NADPH, Malic enz.)</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="hmg_reductase" transform="translate(622, 426)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="94" height="26" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="47" y="9" class="reg-text" style="font-size:8.2px">HMG-CoA</text>
+          <text x="47" y="19" class="reg-text" style="font-size:8.2px">reductase</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="acc" transform="translate(766, 524)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="108" height="26" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="54" y="9" class="reg-text" style="font-size:8.2px">Acetyl-CoA</text>
+          <text x="54" y="19" class="reg-text" style="font-size:8.2px">carboxylase (ACC)</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="cpt1" transform="translate(988, 578)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="118" height="26" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="59" y="9" class="reg-text" style="font-size:7.8px">CPT-I (Outer memb.)</text>
+          <text x="59" y="19" class="reg-text" style="font-size:7px">Inhibited by Malonyl-CoA</text>
+        </g>
+      </g>
+
+      <!-- 5. FOLATE CYCLE & METHIONINE SALVAGE -->
+      <g class="pathway-zone" data-pathway="folate">
+        <rect class="zone-halo" x="1174" y="24" width="276" height="464" />
+        <g class="pathway-banner" data-pathway="folate" transform="translate(1312, 180)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="96" height="38" rx="8" fill="#0284c7" />
+          <text x="48" y="13" class="banner-text" style="font-size:12px">Folate</text>
+          <text x="48" y="27" class="banner-text" style="font-size:12px">Cycle</text>
+        </g>
+        <g class="pathway-banner" data-pathway="folate" transform="translate(1306, 360)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="108" height="42" rx="8" fill="#0284c7" />
+          <text x="54" y="14" class="banner-text" style="font-size:11px">Methionine</text>
+          <text x="54" y="28" style="font-size:9px;fill:#e0f2fe;text-anchor:middle;font-weight:600">Salvage Pathway</text>
+        </g>
+        <g class="metabolite-node" data-met="tryptophan"><rect class="met-bg" x="1186" y="42" width="82" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1227" y="54" class="met-label">Tryptophan</text></g>
+        <g class="metabolite-node" data-met="nad_synth"><rect class="met-bg" x="1182" y="180" width="88" height="30" rx="5" fill="#eef2ff" stroke="#818cf8" stroke-width="1.1" /><text x="1226" y="191" class="met-label-sm" style="font-weight:700;fill:#3730a3">NAD⁺ / NADP⁺</text><text x="1226" y="203" class="met-label-sm" style="font-size:8px">synthesis</text></g>
+        <g class="metabolite-node" data-met="folate"><rect class="met-bg" x="1338" y="44" width="66" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1371" y="55" class="met-label">Folate</text></g>
+        <g class="metabolite-node" data-met="thf"><rect class="met-bg" x="1340" y="136" width="62" height="24" rx="5" fill="#f0fdf4" stroke="#4ade80" stroke-width="1.3" /><text x="1371" y="148" class="met-label-lg" style="font-size:12px">THF</text></g>
+        <g class="metabolite-node" data-met="mthf"><rect class="met-bg" x="1312" y="272" width="114" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1369" y="284" class="met-label">N⁵-methyl THF</text></g>
+        <g class="metabolite-node" data-met="methionine"><rect class="met-bg" x="1186" y="348" width="84" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1228" y="360" class="met-label">Methionine</text></g>
+        <g class="metabolite-node" data-met="sam"><rect class="met-bg" x="1202" y="408" width="64" height="24" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.3" /><text x="1234" y="420" class="met-label-lg" style="font-size:11.5px">SAM</text></g>
+        <g class="metabolite-node" data-met="homocysteine"><rect class="met-bg" x="1186" y="454" width="90" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1231" y="466" class="met-label">Homocysteine</text></g>
+        <g class="non-reg">
+          <path d="M 1227 68 L 1227 178" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1371 68 L 1371 134" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1371 162 L 1371 270" class="arrow-dash" marker-end="url(#arr)" />
+          <path d="M 1228 374 L 1228 406" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1231 434 L 1231 452" class="arrow" marker-end="url(#arr)" />
+        </g>
+        <g class="detail-lod">
+          <text x="1392" y="102" class="enz-detail">DHFR (NADPH)</text>
+          <text x="1369" y="254" class="enz-detail" text-anchor="middle">MTHFR</text>
+          <text x="1244" y="392" class="enz-detail">+ATP (MAT)</text>
+          <text x="1244" y="444" class="enz-detail">−CH₃ (via SAH)</text>
+          <text x="1220" y="324" class="enz-detail" text-anchor="middle">Met Synthase (B₁₂)</text>
+        </g>
+      </g>
+
+      <!-- 6. RNA & DNA SYNTHESIS -->
+      <g class="pathway-zone" data-pathway="nucleotides">
+        <rect class="zone-halo" x="1468" y="22" width="308" height="424" />
+        <g class="pathway-banner" data-pathway="nucleotides" transform="translate(1528, 376)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="176" height="28" rx="8" fill="#0284c7" />
+          <text x="88" y="14" class="banner-text" style="font-size:12px">RNA &amp; DNA Synthesis</text>
+        </g>
+        <g class="metabolite-node" data-met="r5p_nuc"><rect class="met-bg" x="1478" y="42" width="94" height="24" rx="5" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2" /><text x="1525" y="54" class="met-label">Ribose-5-P</text></g>
+        <g class="metabolite-node" data-met="imp"><rect class="met-bg" x="1508" y="170" width="60" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1538" y="182" class="met-label">IMP</text></g>
+        <g class="metabolite-node" data-met="purines"><rect class="met-bg" x="1484" y="246" width="108" height="28" rx="6" fill="#eef2ff" stroke="#818cf8" stroke-width="1.3" /><text x="1538" y="260" class="met-label">AMP / GMP</text></g>
+        <g class="metabolite-node" data-met="bicarbonate_nuc"><rect class="met-bg" x="1634" y="42" width="108" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1688" y="54" class="met-label">HCO₃⁻ + Gln</text></g>
+        <g class="metabolite-node" data-met="ump"><rect class="met-bg" x="1654" y="170" width="60" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1684" y="182" class="met-label">UMP</text></g>
+        <g class="metabolite-node" data-met="pyrimidines"><rect class="met-bg" x="1628" y="246" width="112" height="28" rx="6" fill="#fdf2f8" stroke="#f472b6" stroke-width="1.3" /><text x="1684" y="260" class="met-label">UTP / CTP / dTTP</text></g>
+        <g transform="translate(1538, 326)"><rect x="-54" y="-18" width="108" height="36" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5" /><text x="0" y="-2" class="met-label-lg" style="fill:#1e40af;font-size:14px">RNA</text><text x="0" y="11" style="font-size:8px;fill:#1d4ed8;text-anchor:middle;font-weight:600">CTP · UTP · GTP · ATP</text></g>
+        <g transform="translate(1686, 326)"><rect x="-60" y="-18" width="120" height="36" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5" /><text x="0" y="-2" class="met-label-lg" style="fill:#5b21b6;font-size:14px">DNA</text><text x="0" y="11" style="font-size:8px;fill:#6d28d9;text-anchor:middle;font-weight:600">dGTP · dATP · dTTP · dCTP</text></g>
+        <g class="non-reg">
+          <path d="M 1538 118 L 1538 168" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1538 196 L 1538 244" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1538 276 L 1538 306" class="arrow-bold" marker-end="url(#arrBold)" />
+          <path d="M 1684 118 L 1684 168" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1684 196 L 1684 244" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1684 276 L 1684 306" class="arrow-bold" marker-end="url(#arrBold)" />
+        </g>
+        <g class="reg-enzyme" data-enzyme="prpp_at" transform="translate(1480, 82)" filter="url(#softShadow)"><rect x="0" y="0" width="114" height="30" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" /><text x="57" y="10" class="reg-text" style="font-size:8px">Glutamine-PRPP</text><text x="57" y="21" class="reg-text" style="font-size:8px">amidotransferase</text></g>
+        <g class="reg-enzyme" data-enzyme="cps2" transform="translate(1624, 82)" filter="url(#softShadow)"><rect x="0" y="0" width="124" height="30" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" /><text x="62" y="10" class="reg-text" style="font-size:8px">Carbamoyl phosphate</text><text x="62" y="21" class="reg-text" style="font-size:8px">synthetase II (CPS II)</text></g>
+      </g>
+
+      <!-- 7. AMINO ACID CATABOLISM -->
+      <g class="pathway-zone" data-pathway="amino_acids">
+        <rect class="zone-halo" x="22" y="182" width="176" height="444" />
+        <rect class="zone-halo" x="22" y="756" width="160" height="314" />
+        <g class="pathway-banner" data-pathway="amino_acids" transform="translate(34, 188)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="138" height="26" rx="7" fill="#0d9488" />
+          <text x="69" y="13" class="banner-text" style="font-size:11.5px">Amino Acid Catabolism</text>
+        </g>
+        <g class="metabolite-node" data-met="phenylalanine"><rect class="met-bg" x="36" y="232" width="96" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="84" y="243" class="met-label">Phenylalanine</text></g>
+        <g class="metabolite-node" data-met="tyrosine"><rect class="met-bg" x="36" y="276" width="76" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="74" y="287" class="met-label">Tyrosine</text></g>
+        <g class="metabolite-node" data-met="ldopa"><rect class="met-bg" x="122" y="276" width="64" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="154" y="287" class="met-label-sm">L-DOPA</text></g>
+        <g class="metabolite-node" data-met="dopamine"><rect class="met-bg" x="114" y="320" width="78" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="153" y="331" class="met-label-sm">Dopamine</text></g>
+        <g class="metabolite-node" data-met="adrenaline"><rect class="met-bg" x="110" y="372" width="84" height="22" rx="5" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.2" /><text x="152" y="383" class="met-label-sm" style="font-weight:700;fill:#991b1b">Adrenaline</text></g>
+        <g class="metabolite-node" data-met="aa_pyr"><rect class="met-bg" x="206" y="458" width="128" height="62" rx="8" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.2" /><text x="270" y="474" class="met-label-sm" style="font-weight:700;fill:#115e59">Gly · Ser · Cys</text><text x="270" y="490" class="met-label-sm" style="font-weight:700;fill:#115e59">Ala → Pyruvate</text><text x="270" y="506" class="met-label-sm" style="font-weight:700;fill:#115e59">Asp → Oxaloacetate</text></g>
+        <g class="metabolite-node" data-met="bcaa"><rect class="met-bg" x="1474" y="486" width="218" height="72" rx="8" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.3" /><text x="1583" y="504" class="met-label" style="fill:#115e59">Branched-Chain Amino Acids</text><text x="1583" y="524" class="met-label-sm" style="font-weight:700">Isoleucine · Valine · Leucine</text><text x="1583" y="542" class="met-label-sm">Lysine · Threonine</text></g>
+        <g class="metabolite-node" data-met="histidine"><rect class="met-bg" x="52" y="778" width="82" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="93" y="790" class="met-label">Histidine</text></g>
+        <g class="metabolite-node" data-met="glutamate"><rect class="met-bg" x="52" y="924" width="84" height="24" rx="5" fill="#f0fdfa" stroke="#2dd4bf" stroke-width="1.3" /><text x="94" y="936" class="met-label">Glutamate</text></g>
+        <g class="metabolite-node" data-met="proline"><rect class="met-bg" x="52" y="1024" width="82" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="93" y="1036" class="met-label">Proline</text></g>
+        <g class="metabolite-node" data-met="propionyl_coa"><rect class="met-bg" x="1486" y="756" width="96" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1534" y="768" class="met-label-sm" style="font-weight:700">Propionyl-CoA</text></g>
+        <g class="metabolite-node" data-met="acetyl_coa_aa"><rect class="met-bg" x="1596" y="756" width="76" height="24" rx="5" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.2" /><text x="1634" y="768" class="met-label-sm" style="font-weight:700">Acetyl-CoA</text></g>
+        <g class="metabolite-node" data-met="succinyl_coa_aa"><rect class="met-bg" x="1512" y="886" width="96" height="26" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.3" /><text x="1560" y="899" class="met-label">Succinyl-CoA</text></g>
+        <g class="non-reg">
+          <path d="M 84 256 L 84 274" class="arrow" marker-end="url(#arr)" />
+          <path d="M 114 287 L 120 287" class="arrow" marker-end="url(#arr)" />
+          <path d="M 153 300 L 153 318" class="arrow" marker-end="url(#arr)" />
+          <path d="M 153 344 L 153 370" class="arrow" marker-end="url(#arr)" />
+          <path d="M 74 300 L 74 584" class="arrow" marker-end="url(#arr)" />
+          <text x="74" y="608" class="met-label-sm">Fumarate +</text><text x="74" y="620" class="met-label-sm">Acetoacetate</text>
+          <path d="M 336 490 L 456 578" class="arrow-dash" marker-end="url(#arr)" />
+          <path d="M 93 804 L 93 922" class="arrow" marker-end="url(#arr)" />
+          <path d="M 93 950 L 93 1022" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1534 782 L 1554 884" class="arrow" marker-end="url(#arr)" />
+        </g>
+        <g class="detail-lod">
+          <text x="92" y="266" class="enz-detail">PAH (BH₄)</text>
+          <text x="115" y="866" class="enz-detail">FIGLU → THF</text>
+          <text x="1558" y="832" class="enz-detail">Biotin · B₁₂</text>
+        </g>
+      </g>
+
+      <!-- 8. KREBS CYCLE (TCA) + PYRUVATE OXIDATION -->
+      <g class="pathway-zone" data-pathway="krebs">
+        <rect class="zone-halo" x="336" y="708" width="380" height="252" />
+        <g class="pathway-banner" data-pathway="krebs" transform="translate(396, 838)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="118" height="28" rx="8" fill="#0284c7" />
+          <text x="59" y="14" class="banner-text" style="font-size:12px">Krebs / TCA Cycle</text>
+        </g>
+        <ellipse cx="476" cy="848" rx="112" ry="70" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 4" class="non-reg" />
+        <g class="metabolite-node" data-met="acetyl_coa_mito"><rect class="met-bg" x="462" y="742" width="90" height="24" rx="5" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" /><text x="507" y="754" class="met-label">Acetyl-CoA</text></g>
+        <g class="metabolite-node" data-met="citrate"><rect class="met-bg" x="572" y="772" width="76" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" /><text x="610" y="784" class="met-label">Citrate</text></g>
+        <g class="metabolite-node" data-met="isocitrate"><rect class="met-bg" x="580" y="836" width="80" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" /><text x="620" y="848" class="met-label">Isocitrate</text></g>
+        <g class="metabolite-node" data-met="akg"><rect class="met-bg" x="530" y="896" width="98" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" /><text x="579" y="908" class="met-label-sm" style="font-weight:700">α-Ketoglutarate</text></g>
+        <g class="metabolite-node" data-met="succinyl_coa"><rect class="met-bg" x="406" y="904" width="92" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" /><text x="452" y="916" class="met-label-sm" style="font-weight:700">Succinyl-CoA</text></g>
+        <g class="metabolite-node" data-met="succinate"><rect class="met-bg" x="348" y="868" width="74" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" /><text x="385" y="879" class="met-label-sm" style="font-weight:700">Succinate</text></g>
+        <g class="metabolite-node" data-met="fumarate"><rect class="met-bg" x="344" y="820" width="74" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" /><text x="381" y="831" class="met-label-sm" style="font-weight:700">Fumarate</text></g>
+        <g class="metabolite-node" data-met="malate"><rect class="met-bg" x="352" y="772" width="66" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" /><text x="385" y="783" class="met-label-sm" style="font-weight:700">Malate</text></g>
+        <g class="metabolite-node" data-met="oaa"><rect class="met-bg" x="408" y="756" width="84" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.2" /><text x="450" y="768" class="met-label-sm" style="font-weight:700">Oxaloacetate</text></g>
+        <!-- LOD: All 8 Krebs enzymes + Per-turn yield box -->
+        <g class="detail-lod">
+          <text x="562" y="766" class="enz-detail" text-anchor="middle">Citrate synthase</text>
+          <text x="646" y="810" class="enz-detail">Aconitase</text>
+          <text x="642" y="874" class="enz-detail">NADH + CO₂</text>
+          <text x="562" y="933" class="enz-detail" text-anchor="middle">α-KG DH complex · NADH+CO₂</text>
+          <text x="424" y="938" class="enz-detail" text-anchor="middle">Succinyl-CoA synt. · GTP</text>
+          <text x="316" y="852" class="enz-detail">SDH · FADH₂</text>
+          <text x="322" y="805" class="enz-detail">Fumarase</text>
+          <text x="326" y="756" class="enz-detail">MDH · NADH</text>
+          <g class="yield-box" transform="translate(394, 800)">
+            <rect x="0" y="0" width="122" height="32" rx="5" fill="#fef9c3" stroke="#eab308" stroke-width="1" />
+            <text x="61" y="11" text-anchor="middle" style="font-weight:800;fill:#713f12">Per turn: 3 NADH · 1 FADH₂</text>
+            <text x="61" y="23" text-anchor="middle" style="font-weight:700;fill:#854d0e">1 GTP · 2 CO₂  (×2 / Glc)</text>
+          </g>
+        </g>
+        <g class="reg-enzyme" data-enzyme="pyruvate_carboxylase" transform="translate(352, 718)" filter="url(#softShadow)"><rect x="0" y="0" width="110" height="22" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" /><text x="55" y="11" class="reg-text" style="font-size:8.2px">Pyruvate carboxylase</text></g>
+        <g class="reg-enzyme" data-enzyme="pdh" transform="translate(524, 712)" filter="url(#softShadow)"><rect x="0" y="0" width="128" height="24" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" /><text x="64" y="9" class="reg-text" style="font-size:8px">PDH Complex (E1·E2·E3)</text><text x="64" y="19" class="reg-text" style="font-size:6.8px">NAD⁺→NADH + CO₂</text></g>
+        <g class="reg-enzyme" data-enzyme="idh" transform="translate(570, 804)" filter="url(#softShadow)"><rect x="0" y="0" width="124" height="24" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" /><text x="62" y="12" class="reg-text" style="font-size:8.2px">Isocitrate dehydrogenase</text></g>
+      </g>
+
+      <!-- 9. KETOGENESIS -->
+      <g class="pathway-zone" data-pathway="ketogenesis">
+        <rect class="zone-halo" x="720" y="786" width="174" height="162" />
+        <g class="pathway-banner" data-pathway="ketogenesis" transform="translate(752, 910)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="110" height="26" rx="8" fill="#0284c7" />
+          <text x="55" y="13" class="banner-text" style="font-size:12px">Ketogenesis</text>
+        </g>
+        <g class="metabolite-node" data-met="acetoacetyl_coa"><rect class="met-bg" x="748" y="796" width="118" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="807" y="807" class="met-label-sm">Acetoacetyl-CoA</text></g>
+        <g class="metabolite-node" data-met="hmg_coa_mito"><rect class="met-bg" x="756" y="828" width="102" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="807" y="839" class="met-label-sm">HMG-CoA (mito)</text></g>
+        <g class="metabolite-node" data-met="acetoacetate"><rect class="met-bg" x="748" y="860" width="118" height="22" rx="5" fill="#dcfce7" stroke="#4ade80" stroke-width="1.2" /><text x="807" y="871" class="met-label">Acetoacetate</text></g>
+        <g class="metabolite-node" data-met="bhb"><rect class="met-bg" x="740" y="886" width="134" height="20" rx="5" fill="#dcfce7" stroke="#4ade80" stroke-width="1.2" /><text x="807" y="896" class="met-label-sm" style="font-weight:700;fill:#166534">3-Hydroxybutyrate</text></g>
+        <g class="non-reg"><path d="M 807 819 L 807 826" class="arrow" marker-end="url(#arr)" /><path d="M 807 852 L 807 858" class="arrow" marker-end="url(#arr)" /></g>
+      </g>
+
+      <!-- 10. β-OXIDATION -->
+      <g class="pathway-zone" data-pathway="beta_ox">
+        <rect class="zone-halo" x="904" y="712" width="322" height="240" />
+        <g class="pathway-banner" data-pathway="beta_ox" transform="translate(918, 722)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="112" height="28" rx="8" fill="#0284c7" />
+          <text x="56" y="14" class="banner-text" style="font-size:12.5px">β-Oxidation</text>
+        </g>
+        <g class="metabolite-node" data-met="palmitoyl_coa"><rect class="met-bg" x="1044" y="722" width="138" height="26" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4" /><text x="1113" y="735" class="met-label">Palmitoyl-CoA (C₁₆)</text></g>
+        <g class="metabolite-node" data-met="enoyl_coa"><rect class="met-bg" x="1056" y="772" width="114" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1113" y="783" class="met-label-sm">trans-Δ²-Enoyl-CoA</text></g>
+        <g class="metabolite-node" data-met="hydroxyacyl_coa"><rect class="met-bg" x="1052" y="814" width="122" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1113" y="825" class="met-label-sm">L-3-Hydroxyacyl-CoA</text></g>
+        <g class="metabolite-node" data-met="ketoacyl_coa"><rect class="met-bg" x="1060" y="856" width="106" height="22" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1113" y="867" class="met-label-sm">3-Ketoacyl-CoA</text></g>
+        <g class="metabolite-node" data-met="acetyl_coa_beta"><rect class="met-bg" x="920" y="758" width="106" height="26" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" /><text x="973" y="771" class="met-label">(8) Acetyl-CoA</text></g>
+        <g class="non-reg">
+          <path d="M 1113 750 L 1113 770" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1113 796 L 1113 812" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1113 838 L 1113 854" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1058 867 L 973 867 L 973 786" class="arrow-bold" marker-end="url(#arrBold)" />
+        </g>
+        <g class="detail-lod">
+          <text x="1174" y="762" class="enz-detail">Acyl-CoA DH · FADH₂</text>
+          <text x="1091" y="711" class="enz-detail" text-anchor="middle">CPT-II (matrix)</text>
+          <text x="1174" y="805" class="enz-detail">Enoyl-CoA hydratase</text>
+          <text x="1174" y="847" class="enz-detail">3-OH-acyl DH · NADH</text>
+          <text x="1008" y="855" class="enz-detail" text-anchor="middle">β-Ketothiolase (+CoA-SH)</text>
+          <g class="yield-box" transform="translate(944, 888)">
+            <rect x="0" y="0" width="234" height="28" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1" />
+            <text x="117" y="18" text-anchor="middle" style="font-weight:700;fill:#78350f">C₁₆: 7 cycles → 8 Acetyl-CoA · 7 NADH · 7 FADH₂</text>
+          </g>
+        </g>
+      </g>
+
+      <!-- 11. RESPIRATORY CHAIN & OXIDATIVE PHOSPHORYLATION -->
+      <g class="pathway-zone" data-pathway="etc">
+        <rect class="zone-halo" x="598" y="968" width="400" height="142" />
+        <g class="pathway-banner" data-pathway="etc" transform="translate(706, 976)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="166" height="26" rx="8" fill="#4f46e5" />
+          <text x="83" y="13" class="banner-text" style="font-size:11.5px">Respiratory Chain (ETC)</text>
+        </g>
+        <g transform="translate(612, 1020)">
+          <rect x="0" y="0" width="46" height="44" rx="8" fill="#818cf8" stroke="#4338ca" stroke-width="1.5" />
+          <text x="23" y="18" class="banner-text" style="font-size:11px">I</text>
+          <text x="23" y="32" style="font-size:7px;fill:#e0e7ff;text-anchor:middle;font-weight:600">NADH</text>
+          <rect x="58" y="6" width="40" height="32" rx="8" fill="#a78bfa" stroke="#6d28d9" stroke-width="1.5" />
+          <text x="78" y="22" class="banner-text" style="font-size:10px">II</text>
+          <circle cx="118" cy="22" r="11" fill="#fbbf24" stroke="#b45309" stroke-width="1.3" />
+          <text x="118" y="22" style="font-size:8.5px;font-weight:800;fill:#78350f;text-anchor:middle;dominant-baseline:central">Q</text>
+          <rect x="142" y="0" width="44" height="44" rx="8" fill="#6366f1" stroke="#3730a3" stroke-width="1.5" />
+          <text x="164" y="22" class="banner-text" style="font-size:11px">III</text>
+          <circle cx="206" cy="14" r="11" fill="#34d399" stroke="#047857" stroke-width="1.3" />
+          <text x="206" y="14" style="font-size:8.5px;font-weight:800;fill:#064e3b;text-anchor:middle;dominant-baseline:central">C</text>
+          <rect x="228" y="0" width="46" height="44" rx="8" fill="#4f46e5" stroke="#312e81" stroke-width="1.5" />
+          <text x="251" y="17" class="banner-text" style="font-size:11px">IV</text>
+          <text x="251" y="32" style="font-size:7px;fill:#e0e7ff;text-anchor:middle;font-weight:600">O₂→H₂O</text>
+          <rect x="298" y="-2" width="58" height="48" rx="12" fill="#f59e0b" stroke="#b45309" stroke-width="1.8" />
+          <text x="327" y="15" class="banner-text" style="font-size:10px;fill:#fff">ATP</text>
+          <text x="327" y="28" style="font-size:8px;fill:#fef3c7;text-anchor:middle;font-weight:700">Synthase</text>
+          <text x="327" y="39" style="font-size:7px;fill:#78350f;text-anchor:middle;font-weight:700">F₀F₁</text>
+        </g>
+        <g class="detail-lod">
+          <text x="635" y="1084" class="enz-detail" text-anchor="middle">4 H⁺ pumped</text>
+          <text x="776" y="1084" class="enz-detail" text-anchor="middle">4 H⁺ pumped</text>
+          <text x="863" y="1084" class="enz-detail" text-anchor="middle">2 H⁺ pumped</text>
+          <text x="939" y="1098" style="font-size:9px;font-weight:800;fill:#b45309;text-anchor:middle">NADH ≈ 2.5 ATP · FADH₂ ≈ 1.5 ATP</text>
+        </g>
+      </g>
+
+      <!-- 12. UREA CYCLE -->
+      <g class="pathway-zone" data-pathway="urea">
+        <rect class="zone-halo" x="1256" y="716" width="224" height="398" />
+        <g class="pathway-banner" data-pathway="urea" transform="translate(1312, 836)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="96" height="28" rx="8" fill="#0284c7" />
+          <text x="48" y="14" class="banner-text" style="font-size:12px">Urea Cycle</text>
+        </g>
+        <g class="metabolite-node" data-met="nh4_bicarb"><rect class="met-bg" x="1272" y="772" width="110" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1327" y="785" class="met-label">HCO₃⁻ + NH₄⁺</text></g>
+        <g class="metabolite-node" data-met="carbamoyl_p"><rect class="met-bg" x="1340" y="732" width="112" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1396" y="744" class="met-label-sm">Carbamoyl-P</text></g>
+        <g class="metabolite-node" data-met="citrulline"><rect class="met-bg" x="1320" y="886" width="84" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1362" y="898" class="met-label">Citrulline</text></g>
+        <g class="metabolite-node" data-met="argininosuccinate"><rect class="met-bg" x="1308" y="936" width="110" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1363" y="948" class="met-label-sm">Argininosuccinate</text></g>
+        <g class="metabolite-node" data-met="arginine"><rect class="met-bg" x="1324" y="988" width="76" height="24" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1" /><text x="1362" y="1000" class="met-label">Arginine</text></g>
+        <g class="metabolite-node" data-met="urea"><rect class="met-bg" x="1328" y="1054" width="68" height="26" rx="6" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.5" /><text x="1362" y="1067" class="met-label-lg" style="font-size:12px">Urea</text></g>
+        <g class="non-reg">
+          <path d="M 1362 912 L 1362 934" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1362 962 L 1362 986" class="arrow" marker-end="url(#arr)" />
+          <path d="M 1362 1014 L 1362 1052" class="arrow-bold" marker-end="url(#arrBold)" />
+        </g>
+        <g class="detail-lod">
+          <text x="1424" y="924" class="enz-detail">ASS (+Asp, ATP→AMP)</text>
+          <text x="1424" y="974" class="enz-detail">ASL (−Fumarate)</text>
+          <text x="1410" y="1034" class="enz-detail">Arginase</text>
+          <text x="1386" y="718" class="enz-detail" text-anchor="middle">OTC (mito)</text>
+          <text x="1362" y="1096" class="cofactor" text-anchor="middle">Cost: 3 ATP (4 high-E bonds)</text>
+        </g>
+        <g class="reg-enzyme" data-enzyme="cps1" transform="translate(1268, 800)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="124" height="28" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="62" y="9" class="reg-text" style="font-size:7.8px">CPS I (+NAG)</text>
+          <text x="62" y="20" class="reg-text" style="font-size:7px">2 ATP → 2 ADP + Pᵢ</text>
+        </g>
+      </g>
+
+      <!-- =============================================================== -->
+      <!-- 13. NEW: CALVIN CYCLE (PHOTOSYNTHESIS — STROMA)                 -->
+      <!-- =============================================================== -->
+      <g class="pathway-zone" data-pathway="calvin">
+        <rect x="176" y="1152" width="584" height="278" rx="26" fill="url(#stromaGrad)" stroke="#4ade80" stroke-width="2.5" />
+        <rect class="zone-halo" x="176" y="1152" width="584" height="278" />
+        <g class="pathway-banner" data-pathway="calvin" transform="translate(204, 1172)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="234" height="30" rx="8" fill="#15803d" />
+          <text x="117" y="15" class="banner-text" style="font-size:12px">Calvin Cycle (Stroma)</text>
+        </g>
+
+        <!-- Cycle Ring -->
+        <ellipse cx="470" cy="1302" rx="110" ry="74" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-dasharray="6 4" class="non-reg" />
+        <text x="470" y="1296" style="font-size:12px;font-weight:800;fill:#166534;text-anchor:middle">Calvin Cycle</text>
+        <text x="470" y="1312" style="font-size:8.5px;font-weight:600;fill:#15803d;text-anchor:middle">Light-independent</text>
+
+        <g class="metabolite-node" data-met="rubp"><rect class="met-bg" x="314" y="1248" width="84" height="26" rx="6" fill="#fff" stroke="#4ade80" stroke-width="1.3" /><text x="356" y="1261" class="met-label">RuBP (C₅)</text></g>
+        <g class="metabolite-node" data-met="3pga"><rect class="met-bg" x="536" y="1248" width="90" height="26" rx="6" fill="#fff" stroke="#4ade80" stroke-width="1.3" /><text x="581" y="1261" class="met-label">3-PGA (C₃)</text></g>
+        <g class="metabolite-node" data-met="g3p_calvin"><rect class="met-bg" x="528" y="1338" width="82" height="26" rx="6" fill="#bbf7d0" stroke="#16a34a" stroke-width="1.5" /><text x="569" y="1351" class="met-label">G3P (C₃)</text></g>
+
+        <g class="reg-enzyme" data-enzyme="rubisco" transform="translate(420, 1212)" filter="url(#softShadow)">
+          <rect x="0" y="0" width="98" height="24" rx="6" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" />
+          <text x="49" y="12" class="reg-text" style="font-size:8.8px">Rubisco (+CO₂)</text>
+        </g>
+
+        <g class="non-reg">
+          <text x="470" y="1196" style="font-size:9px;font-weight:700;fill:#166534;text-anchor:middle">1. Carbon Fixation (Carboxylation)</text>
+          <text x="646" y="1302" style="font-size:9px;font-weight:700;fill:#166534">2. Reduction</text>
+          <text x="310" y="1340" style="font-size:9px;font-weight:700;fill:#166534">3. Regeneration</text>
+        </g>
+
+        <g class="detail-lod">
+          <text x="646" y="1316" class="cofactor">6 ATP → 6 ADP</text>
+          <text x="646" y="1328" class="cofactor">6 NADPH → 6 NADP⁺</text>
+          <text x="310" y="1354" class="cofactor">3 ATP → 3 ADP</text>
+          <g class="yield-box" transform="translate(204, 1372)">
+            <rect x="0" y="0" width="218" height="40" rx="7" fill="#fff" stroke="#4ade80" stroke-width="1.2" />
+            <text x="10" y="15" style="font-weight:800;fill:#166534">Per 3 CO₂ fixed:</text>
+            <text x="10" y="29">1 G3P (net) · Costs 9 ATP &amp; 6 NADPH</text>
+          </g>
+          <text x="569" y="1386" style="font-size:8.5px;font-weight:700;fill:#166534;text-anchor:middle">2 G3P → 1 Glucose</text>
+        </g>
+      </g>
+
+      <!-- =============================================================== -->
+      <!-- 14. NEW: ANAEROBIC RESPIRATION & DENITRIFICATION                -->
+      <!-- =============================================================== -->
+      <g class="pathway-zone" data-pathway="anaerobic">
+        <rect x="802" y="1152" width="984" height="278" rx="26" fill="url(#anaeroGrad)" stroke="#c084fc" stroke-width="2.5" />
+        <rect class="zone-halo" x="802" y="1152" width="984" height="278" />
+        <g class="pathway-banner" data-pathway="anaerobic" transform="translate(830, 1172)" filter="url(#bannerShadow)">
+          <rect x="0" y="0" width="290" height="30" rx="8" fill="#6d28d9" />
+          <text x="145" y="15" class="banner-text" style="font-size:12px">Anaerobic Respiration &amp; Denitrification</text>
+        </g>
+        <text x="1140" y="1187" style="font-size:10px;font-weight:600;fill:#581c87;dominant-baseline:central">Bacterial ETC without O₂ as terminal electron acceptor</text>
+
+        <!-- Membrane Chain Box -->
+        <g transform="translate(830, 1222)">
+          <rect x="0" y="0" width="446" height="58" rx="10" fill="#ede9fe" stroke="#a78bfa" stroke-width="1.5" />
+          <rect x="14" y="11" width="92" height="36" rx="8" fill="#6366f1" />
+          <text x="60" y="25" class="banner-text" style="font-size:9.5px">Electron Donor</text>
+          <text x="60" y="38" style="font-size:7.5px;fill:#e0e7ff;text-anchor:middle">NADH / H₂</text>
+          <path d="M 110 29 L 136 29" class="arrow-purple" marker-end="url(#arrPurple)" />
+          <circle cx="158" cy="29" r="18" fill="#a855f7" />
+          <text x="158" y="29" class="banner-text" style="font-size:8.5px">Q</text>
+          <path d="M 178 29 L 204 29" class="arrow-purple" marker-end="url(#arrPurple)" />
+          <rect x="208" y="11" width="106" height="36" rx="8" fill="#7c3aed" />
+          <text x="261" y="25" class="banner-text" style="font-size:9px">Terminal Reductase</text>
+          <text x="261" y="38" style="font-size:7px;fill:#ede9fe;text-anchor:middle">H⁺ pumped out</text>
+          <path d="M 318 29 L 344 29" class="arrow-purple" marker-end="url(#arrPurple)" />
+          <rect x="348" y="11" width="84" height="36" rx="8" fill="#f59e0b" />
+          <text x="390" y="25" class="banner-text" style="font-size:9px">ATP Synthase</text>
+          <text x="390" y="38" style="font-size:7px;fill:#fef3c7;text-anchor:middle">PMF → ATP</text>
+        </g>
+
+        <!-- Alternative Terminal Electron Acceptors -->
+        <g transform="translate(1308, 1216)">
+          <rect x="0" y="0" width="448" height="106" rx="12" fill="#fff" stroke="#d8b4fe" stroke-width="1.4" />
+          <text x="14" y="19" style="font-size:10px;font-weight:800;fill:#581c87">Alternative Terminal Electron Acceptors</text>
+          <text x="14" y="39" style="font-size:9.5px;font-weight:600;fill:#1e293b">• NO₃⁻ → NO₂⁻  <tspan fill="#6b21a8">(Nitrate respiration)</tspan></text>
+          <text x="14" y="56" style="font-size:9.5px;font-weight:600;fill:#1e293b">• SO₄²⁻ → H₂S  <tspan fill="#6b21a8">(Sulfate reduction)</tspan></text>
+          <text x="14" y="73" style="font-size:9.5px;font-weight:600;fill:#1e293b">• Fumarate → Succinate  <tspan fill="#6b21a8">(Fumarate respiration)</tspan></text>
+          <text x="236" y="39" style="font-size:9.5px;font-weight:600;fill:#1e293b">• Fe³⁺ → Fe²⁺  <tspan fill="#6b21a8">(Metal respiration)</tspan></text>
+          <text x="236" y="56" style="font-size:9.5px;font-weight:600;fill:#1e293b">• CO₂ → CH₄  <tspan fill="#6b21a8">(Methanogenesis)</tspan></text>
+          <text x="236" y="73" style="font-size:9px;font-weight:600;fill:#475569">Lower ATP yield than aerobic O₂</text>
+          <text x="14" y="94" style="font-size:8.5px;font-weight:600;fill:#7e22ce">Anaerobic Respiration = ETC + Alternate Acceptor + ATP Synthesis</text>
+        </g>
+
+        <!-- Denitrification Cascade -->
+        <g transform="translate(830, 1340)">
+          <rect x="0" y="0" width="926" height="68" rx="12" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5" />
+          <text x="18" y="18" style="font-size:10px;font-weight:800;fill:#92400e;letter-spacing:0.04em">DENITRIFICATION</text>
+          <text x="120" y="42" style="font-size:13px;font-weight:800;fill:#0f172a;text-anchor:middle">NO₃⁻</text>
+          <path d="M 152 38 L 260 38" class="arrow-bold" marker-end="url(#arrBold)" />
+          <text x="206" y="56" class="enz-detail" text-anchor="middle">Nitrate reductase</text>
+
+          <text x="298" y="42" style="font-size:13px;font-weight:800;fill:#0f172a;text-anchor:middle">NO₂⁻</text>
+          <path d="M 332 38 L 440 38" class="arrow-bold" marker-end="url(#arrBold)" />
+          <text x="386" y="56" class="enz-detail" text-anchor="middle">Nitrite reductase</text>
+
+          <text x="474" y="42" style="font-size:13px;font-weight:800;fill:#0f172a;text-anchor:middle">NO</text>
+          <path d="M 504 38 L 622 38" class="arrow-bold" marker-end="url(#arrBold)" />
+          <text x="563" y="56" class="enz-detail" text-anchor="middle">Nitric oxide reductase</text>
+
+          <text x="660" y="42" style="font-size:13px;font-weight:800;fill:#0f172a;text-anchor:middle">N₂O</text>
+          <path d="M 692 38 L 814 38" class="arrow-bold" marker-end="url(#arrBold)" />
+          <text x="753" y="56" class="enz-detail" text-anchor="middle">Nitrous oxide reductase</text>
+
+          <text x="854" y="42" style="font-size:13px;font-weight:800;fill:#166534;text-anchor:middle">N₂ (gas)</text>
+        </g>
+      </g>
+
+      </g> <!-- end #shiftedMap -->
+      <!-- Dynamic Highlight Pulse Layer -->
+      <g id="highlightLayer"></g>
+    </svg>
+  </main>
+
+  <script>
+    const Y_OFF = 240;
+    const FULL_VB = { x: 0, y: 0, w: 1840, h: 1700 };
+
+    const PATHWAYS = {
+      diet: {
+        name: "DIET: Digestion, Absorption & Nitrogen Transport",
+        compartment: "GI Tract → Blood → Liver / Tissues",
+        viewBox: { x: 16, y: 0, w: 1808, h: 244 },
+        summary: "Overview of how dietary Protein, Fats, and Carbohydrates are digested into small units, transported in blood, and funneled into cellular degradation and ATP production.",
+        equation: "Large Molecules → Small Units → Degraded (Acetyl-CoA / Pyruvate) → ATP",
+        enzymes: ["hsl", "gdh"],
+        transporters: ["sglt1", "glut5", "glut2_bl", "pept1", "na_aa", "npc1l1", "cd36", "glut", "cact"],
+        steps: [
+          "Protein → Amino acids → α-amino acid → Transamination (transaminase) → Glutamate + α-keto acid (TCA intermediate)",
+          "Glutamate → Oxidative deamination (GDH, NAD⁺→NADH) → NH₄⁺ → Alanine (blood transport to liver) → Urea Cycle",
+          "Carbon skeletons → CO₂ + H₂O, Acetyl-CoA, Ketone bodies, or Glucose",
+          "Fats → Triacylglycerol → HSL → 3× FFA (bound to albumin) + Glycerol (→ DHAP in glycolysis/gluconeogenesis)",
+          "FFA → Fatty acyl-CoA synthetase (+CoA, 2 ATP eq.) → CPT-I / CACT / CPT-II → β-Oxidation",
+          "Carbohydrate → Starch → α-Amylase (mouth + SI) → Disaccharide → Monosaccharide → GLUT transporters → Glucose (6C)"
+        ],
+        connections: ["glycolysis", "beta_ox", "amino_acids", "urea"],
+        notes: ["Captures the complete large-molecule digestion and blood transport flow from your overview board."]
+      },
+      glycogen: {
+        name: "Glycogen Metabolism",
+        compartment: "Cytosol & ER (liver / muscle)",
+        viewBox: { x: 196, y: 8, w: 420, h: 280 },
+        summary: "Includes both glycogenesis (storage via UDP-glucose) and glycogenolysis (breakdown to G1P/G6P). Liver expresses ER glucose-6-phosphatase to release free glucose into blood.",
+        equation: "Glycogenesis: G6P → G1P → UDP-Glc (UTP→PPᵢ) → Glycogen(n+1)\nGlycogenolysis: Glycogen(n) + Pᵢ → G1P → G6P → Glucose (liver)",
+        enzymes: ["glycogen_synthase", "glycogen_phosphorylase", "hexokinase", "g6pase"],
+        transporters: ["glut"],
+        steps: [
+          "Glucose → G6P (Hexokinase/Glucokinase, ATP→ADP)",
+          "G6P ↔ G1P (Phosphoglucomutase)",
+          "G1P + UTP → UDP-Glucose + PPᵢ (UDP-glucose pyrophosphorylase)",
+          "UDP-Glucose → Glycogen α-1,4 bonds (Glycogen synthase)",
+          "Glycogen + Pᵢ → G1P (Glycogen phosphorylase) + Debranching enzyme",
+          "G6P → Glucose in liver ER (Glucose-6-phosphatase)"
+        ],
+        connections: ["glycolysis", "ppp"],
+        notes: [
+          "Insulin activates glycogen synthase and inhibits glycogen phosphorylase.",
+          "Glucagon and epinephrine drive cAMP/PKA phosphorylation to mobilize glycogen."
+        ]
+      },
+      ppp: {
+        name: "Pentose Phosphate Pathway",
+        compartment: "Cytosol",
+        viewBox: { x: 540, y: 8, w: 460, h: 300 },
+        summary: "Hexose monophosphate shunt with an irreversible oxidative phase (NADPH + CO₂) and reversible non-oxidative phase interconverting C₃–C₇ sugars.",
+        equation: "G6P + 2 NADP⁺ + H₂O → Ribulose-5-P + CO₂ + 2 NADPH + 2 H⁺",
+        enzymes: ["g6pd"],
+        transporters: [],
+        steps: [
+          "G6P → 6-Phosphoglucono-δ-lactone (G6PD, NADP⁺→NADPH)",
+          "6-Phosphoglucono-δ-lactone → 6-Phosphogluconate (Lactonase)",
+          "6-Phosphogluconate → Ribulose-5-P + CO₂ (6-PGDH, NADP⁺→NADPH)",
+          "Ribulose-5-P ↔ Ribose-5-P (Isomerase) & Xylulose-5-P (Epimerase)",
+          "Xu5P + R5P ↔ GAP + Sedoheptulose-7-P (Transketolase, requires TPP)",
+          "GAP + S7P ↔ Erythrose-4-P + Fructose-6-P (Transaldolase)"
+        ],
+        connections: ["glycogen", "glycolysis", "nucleotides", "fa_synthesis"],
+        notes: ["Net per G6P: 2 NADPH + H⁺, 1 CO₂, 1 Ribose-5-P."]
+      },
+      glycolysis: {
+        name: "Glycolysis & Gluconeogenesis",
+        compartment: "Cytosol (Gluconeogenesis mainly liver)",
+        viewBox: { x: 292, y: 198, w: 348, h: 444 },
+        summary: "Catabolizes glucose into 2 pyruvate (net 2 ATP, 2 NADH). Gluconeogenesis reverses glycolysis using 3 irreversible bypasses.",
+        equation: "Glucose + 2 ADP + 2 Pᵢ + 2 NAD⁺ → 2 Pyruvate + 2 ATP + 2 NADH + 2 H⁺",
+        enzymes: ["pfk1", "fbpase1", "pepck", "pk", "hexokinase", "g6pase"],
+        transporters: ["glut", "mct", "mpc"],
+        steps: [
+          "1. Glucose → G6P (Hexokinase, −1 ATP)  [Bypass: G6Pase]",
+          "2. G6P ↔ F6P (Phosphohexose isomerase / PGI)",
+          "3. F6P → F-1,6-BP (PFK-1, −1 ATP)  [Bypass: F-1,6-BPase]",
+          "4. F-1,6-BP ↔ DHAP + GAP (Aldolase)",
+          "5. DHAP ↔ GAP (Triose-P isomerase / TPI)",
+          "6. 2 GAP → 2 1,3-BPG (GAPDH, +2 NADH)",
+          "7. 2 1,3-BPG → 2 3-PG (PGK, +2 ATP)",
+          "8. 2 3-PG ↔ 2 2-PG (PGM) → 2 PEP (Enolase)",
+          "9. 2 PEP → 2 Pyruvate (Pyruvate kinase, +2 ATP)  [Bypass: PC + PEPCK]"
+        ],
+        connections: ["glycogen", "ppp", "krebs", "amino_acids"],
+        notes: [
+          "3 Irreversible Bypass Pairs: Hexokinase↔G6Pase, PFK-1↔F-1,6-BPase, PK↔(Pyruvate carboxylase + PEPCK).",
+          "Under anaerobic conditions, LDH converts pyruvate to lactate to regenerate NAD⁺."
+        ]
+      },
+      fa_synthesis: {
+        name: "Fatty Acid & Cholesterol Synthesis",
+        compartment: "Cytosol",
+        viewBox: { x: 590, y: 280, w: 600, h: 350 },
+        summary: "Synthesizes palmitate (C₁₆:0) from Acetyl-CoA using Malonyl-CoA and NADPH via the FAS complex. Cholesterol branches from Acetyl-CoA via HMG-CoA reductase.",
+        equation: "8 Acetyl-CoA + 7 ATP + 14 NADPH → Palmitate + 14 NADP⁺ + 7 ADP + 7 Pᵢ + 8 CoA",
+        enzymes: ["acc", "hmg_reductase", "cpt1"],
+        transporters: ["cic", "cact"],
+        steps: [
+          "Citrate exported from mitochondria via CIC → Acetyl-CoA + OAA (ATP-citrate lyase)",
+          "Acetyl-CoA → Malonyl-CoA (ACC, ATP→ADP+Pᵢ, committed step)",
+          "FAS Repeat Cycle: Condensation (KS) → Reduction (NADPH) → Dehydration → Reduction (NADPH)",
+          "Elongation continues until Palmitate (C₁₆:0) is released",
+          "Esterification → Triacylglycerol (Tripalmitin) ↔ Lipolysis"
+        ],
+        connections: ["krebs", "beta_ox", "ppp"],
+        notes: ["Malonyl-CoA inhibits CPT-I to block simultaneous β-oxidation."]
+      },
+      folate: {
+        name: "Folate Cycle & Methionine Salvage",
+        compartment: "Cytosol",
+        viewBox: { x: 1140, y: 12, w: 340, h: 500 },
+        summary: "Transfers one-carbon units via THF derivatives and remethylates homocysteine to methionine to generate the universal methyl donor SAM.",
+        equation: "Homocysteine + N⁵-methyl THF → Methionine + THF (requires B₁₂)",
+        enzymes: [],
+        transporters: [],
+        steps: [
+          "Folate → DHF → THF (DHFR, requires NADPH)",
+          "THF → N⁵,N¹⁰-methylene THF → N⁵-methyl THF (MTHFR)",
+          "Homocysteine + N⁵-methyl THF → Methionine (Methionine synthase, Vitamin B₁₂)",
+          "Methionine + ATP → SAM (MAT) → −CH₃ to acceptor → SAH → Homocysteine"
+        ],
+        connections: ["nucleotides", "amino_acids"],
+        notes: ["Tryptophan catabolism provides a minor de novo source of NAD⁺/NADP⁺."]
+      },
+      nucleotides: {
+        name: "Purine, Pyrimidine & RNA/DNA Synthesis",
+        compartment: "Cytosol",
+        viewBox: { x: 1440, y: 10, w: 365, h: 460 },
+        summary: "Builds purines (IMP → AMP/GMP) on Ribose-5-P and pyrimidines (HCO₃⁻ + Gln → UMP/CTP/dTTP) for RNA and DNA synthesis.",
+        equation: "Ribose-5-P + amino acids + 1C units + ATP → NTPs (RNA) / dNTPs (DNA)",
+        enzymes: ["prpp_at", "cps2"],
+        transporters: [],
+        steps: [
+          "Purines: R5P → PRPP → β-5-phosphoribosylamine (PRPP-AT) → IMP → AMP/GMP",
+          "Pyrimidines: HCO₃⁻ + Gln → Carbamoyl-P (CPS II) → Orotate → OMP → UMP → UTP/CTP/dTTP"
+        ],
+        connections: ["ppp", "folate"],
+        notes: ["CPS II is cytosolic (pyrimidine synthesis), distinct from mitochondrial CPS I (urea cycle)."]
+      },
+      amino_acids: {
+        name: "Amino Acid Catabolism",
+        compartment: "Cytosol & Mitochondrion",
+        viewBox: { x: 0, y: 168, w: 370, h: 500 },
+        summary: "Produces catecholamines (dopamine, adrenaline) and feeds carbon skeletons into pyruvate, oxaloacetate, acetyl-CoA, propionyl-CoA, and succinyl-CoA.",
+        equation: "Amino acid → α-keto acid + NH₄⁺ (nitrogen cleared via Urea Cycle)",
+        enzymes: [],
+        transporters: ["mpc", "malate_akg"],
+        steps: [
+          "Phenylalanine → Tyrosine (PAH, BH₄) → L-DOPA → Dopamine → Noradrenaline → Adrenaline",
+          "Gly/Ser/Cys/Ala → Pyruvate; Asp → Oxaloacetate",
+          "Histidine → FIGLU (+THF) → Glutamate → Proline / α-KG",
+          "BCAAs (Ile, Val, Leu), Lys, Thr → Acetyl-CoA / Propionyl-CoA → Succinyl-CoA (biotin, B₁₂)"
+        ],
+        connections: ["glycolysis", "krebs", "urea", "folate"],
+        notes: ["Tyrosine also degrades via homogentisate to fumarate + acetoacetate."]
+      },
+      krebs: {
+        name: "Krebs / TCA Cycle & Pyruvate Oxidation",
+        compartment: "Mitochondrial Matrix",
+        viewBox: { x: 286, y: 688, w: 458, h: 286 },
+        summary: "Pyruvate enters via MPC and is oxidized by PDH (E1·E2·E3) to Acetyl-CoA. Each turn of the TCA cycle completely oxidizes 1 Acetyl-CoA to 2 CO₂, yielding 3 NADH, 1 FADH₂, and 1 GTP.",
+        equation: "Per Acetyl-CoA: 2 CO₂ + 3 NADH + 1 FADH₂ + 1 GTP\nPer Glucose (2 turns): 4 CO₂ + 6 NADH + 2 FADH₂ + 2 GTP",
+        enzymes: ["pdh", "pyruvate_carboxylase", "idh"],
+        transporters: ["mpc", "cic", "malate_akg"],
+        steps: [
+          "Pyruvate + CoA-SH + NAD⁺ → Acetyl-CoA + NADH + CO₂ (PDH complex: E1, E2, E3)",
+          "1. Acetyl-CoA + OAA → Citrate (Citrate synthase)",
+          "2. Citrate ↔ Isocitrate (Aconitase)",
+          "3. Isocitrate → α-KG + CO₂ (Isocitrate dehydrogenase, NADH)",
+          "4. α-KG → Succinyl-CoA + CO₂ (α-KG DH complex, NADH)",
+          "5. Succinyl-CoA → Succinate (Succinyl-CoA synthetase, GDP+Pᵢ→GTP)",
+          "6. Succinate → Fumarate (Succinate dehydrogenase / Complex II, FADH₂)",
+          "7. Fumarate → Malate (Fumarase)",
+          "8. Malate → Oxaloacetate (Malate dehydrogenase, NADH)"
+        ],
+        connections: ["glycolysis", "beta_ox", "etc", "fa_synthesis", "ketogenesis"],
+        notes: [
+          "Pyruvate → Acetyl-CoA per glucose yields 2 Acetyl-CoA, 2 NADH, and 2 CO₂.",
+          "Citrate export via CIC fuels cytosolic fatty acid synthesis."
+        ]
+      },
+      ketogenesis: {
+        name: "Ketogenesis",
+        compartment: "Mitochondrial Matrix (liver)",
+        viewBox: { x: 690, y: 760, w: 240, h: 220 },
+        summary: "Converts excess liver mitochondrial Acetyl-CoA into ketone bodies (acetoacetate & 3-hydroxybutyrate) during fasting or prolonged exercise.",
+        equation: "2 Acetyl-CoA → Acetoacetate ↔ 3-Hydroxybutyrate + CoA",
+        enzymes: [],
+        transporters: [],
+        steps: [
+          "2 Acetyl-CoA → Acetoacetyl-CoA (Thiolase)",
+          "Acetoacetyl-CoA + Acetyl-CoA → HMG-CoA (HMG-CoA synthase)",
+          "HMG-CoA → Acetoacetate + Acetyl-CoA (HMG-CoA lyase)",
+          "Acetoacetate + NADH ↔ 3-Hydroxybutyrate + NAD⁺"
+        ],
+        connections: ["beta_ox", "krebs"],
+        notes: ["Liver exports ketone bodies because it lacks SCOT (thiophorase)."]
+      },
+      beta_ox: {
+        name: "β-Oxidation of Fatty Acids",
+        compartment: "Mitochondrial Matrix",
+        viewBox: { x: 880, y: 660, w: 382, h: 310 },
+        summary: "Sequentially cleaves 2C Acetyl-CoA units from activated fatty acyl-CoAs after import via the carnitine shuttle (CPT-I, CACT, CPT-II).",
+        equation: "Per cycle: 1 FADH₂ + 1 NADH + 1 Acetyl-CoA\nPalmitoyl-CoA (C₁₆): 7 cycles → 8 Acetyl-CoA + 7 FADH₂ + 7 NADH",
+        enzymes: ["cpt1"],
+        transporters: ["cact"],
+        steps: [
+          "Acyl-CoA + Carnitine → Acylcarnitine (CPT-I, outer membrane)",
+          "Acylcarnitine crosses inner membrane via CACT, converted back by CPT-II",
+          "1. Fatty acyl-CoA → trans-Δ²-Enoyl-CoA (Acyl-CoA DH, FAD→FADH₂)",
+          "2. trans-Δ²-Enoyl-CoA → L-3-Hydroxyacyl-CoA (Enoyl-CoA hydratase)",
+          "3. L-3-Hydroxyacyl-CoA → 3-Ketoacyl-CoA (3-OH-acyl-CoA DH, NAD⁺→NADH)",
+          "4. 3-Ketoacyl-CoA + CoA-SH → Acetyl-CoA + (Fatty acyl-CoA)ₙ₋₂ (β-Ketothiolase)"
+        ],
+        connections: ["fa_synthesis", "krebs", "ketogenesis", "etc"],
+        notes: ["Odd-chain FAs leave Propionyl-CoA → Succinyl-CoA (biotin & B₁₂)."]
+      },
+      etc: {
+        name: "Respiratory Chain & Oxidative Phosphorylation",
+        compartment: "Inner Mitochondrial Membrane",
+        viewBox: { x: 560, y: 940, w: 560, h: 190 },
+        summary: "Transfers electrons from NADH and FADH₂ through Complexes I–IV to O₂ (forming H₂O). Proton gradient drives F₀F₁-ATP synthase.",
+        equation: "NADH ≈ 2.5 ATP  |  FADH₂ ≈ 1.5 ATP\n½ O₂ + 2 H⁺ + 2 e⁻ → H₂O",
+        enzymes: [],
+        transporters: ["ant", "pic"],
+        steps: [
+          "Complex I accepts e⁻ from NADH → Ubiquinone (Q), pumps 4 H⁺",
+          "Complex II (succinate DH) accepts e⁻ from FADH₂ → Q (0 H⁺)",
+          "Complex III transfers e⁻ from QH₂ → Cytochrome c, pumps 4 H⁺",
+          "Complex IV reduces O₂ → H₂O, pumps 2 H⁺",
+          "ATP Synthase (F₀F₁) uses H⁺ flow to phosphorylate ADP + Pᵢ → ATP",
+          "ANT exchanges matrix ATP for cytosolic ADP; PiC imports Pᵢ + H⁺"
+        ],
+        connections: ["krebs", "beta_ox"],
+        notes: ["ATP exported across inner membrane via ANT (ADP/ATP translocase)."]
+      },
+      urea: {
+        name: "Urea Cycle",
+        compartment: "Mitochondria & Cytosol (liver)",
+        viewBox: { x: 1220, y: 680, w: 290, h: 450 },
+        summary: "Detoxifies NH₃/NH₄⁺ into urea for renal excretion. Bridges mitochondria and cytosol via the ornithine/citrulline antiporter (ORNT1).",
+        equation: "Net: NH₃ + CO₂ + Asp + 3 ATP → Urea + Fumarate + 2 ADP + AMP + PPᵢ",
+        enzymes: ["cps1"],
+        transporters: ["ornt1"],
+        steps: [
+          "1. NH₃ + CO₂ + 2 ATP → Carbamoyl-P (CPS-I, mito, +NAG)",
+          "2. Carbamoyl-P + Ornithine → Citrulline (OTC, mito)",
+          "3. Citrulline exported to cytosol via ORNT1",
+          "4. Citrulline + Asp + ATP → Argininosuccinate + AMP + PPᵢ (ASS)",
+          "5. Argininosuccinate → Arginine + Fumarate (ASL)",
+          "6. Arginine → Urea + Ornithine (Arginase); Ornithine returns via ORNT1"
+        ],
+        connections: ["amino_acids", "krebs"],
+        notes: ["Cost: 3 ATP molecules (4 high-energy phosphate bonds)."]
+      },
+      calvin: {
+        name: "Calvin Cycle (Photosynthesis)",
+        compartment: "Chloroplast Stroma",
+        viewBox: { x: 150, y: 1136, w: 636, h: 312 },
+        summary: "Light-independent carbon fixation cycle in plants/cyanobacteria. Fixes CO₂ into triose phosphate (G3P) using ATP and NADPH from light reactions.",
+        equation: "3 CO₂ + 9 ATP + 6 NADPH → 1 G3P (net) + 9 ADP + 8 Pᵢ + 6 NADP⁺\n(2 G3P → 1 Glucose)",
+        enzymes: ["rubisco"],
+        transporters: [],
+        steps: [
+          "1. Carboxylation: CO₂ + RuBP (C₅) → 2 × 3-PGA (C₃) via Rubisco",
+          "2. Reduction: 3-PGA → G3P using ATP & NADPH",
+          "3. Regeneration: Remaining G3P rearranges to regenerate RuBP (uses ATP)"
+        ],
+        connections: ["glycolysis", "ppp"],
+        notes: ["Per 3 CO₂ fixed: costs 9 ATP and 6 NADPH to yield 1 net G3P."]
+      },
+      anaerobic: {
+        name: "Anaerobic Respiration & Denitrification",
+        compartment: "Bacterial Cytoplasmic Membrane",
+        viewBox: { x: 778, y: 1136, w: 1034, h: 312 },
+        summary: "Electron transport without O₂ as the terminal electron acceptor. Uses proton-motive force to generate ATP with lower yield than aerobic respiration.",
+        equation: "Anaerobic Respiration = ETC + Alternate Terminal Acceptor + ATP Synthesis",
+        enzymes: [],
+        transporters: [],
+        steps: [
+          "Electron donor (NADH / H₂) feeds quinone/electron carriers",
+          "Protons pumped across bacterial membrane → proton-motive force (PMF)",
+          "Terminal reductase hands e⁻ to: NO₃⁻ → NO₂⁻, SO₄²⁻ → H₂S, Fumarate → Succinate, Fe³⁺ → Fe²⁺, or CO₂ → CH₄",
+          "Denitrification cascade: NO₃⁻ → NO₂⁻ (Nitrate red.) → NO (Nitrite red.) → N₂O (Nitric oxide red.) → N₂ (Nitrous oxide red.)"
+        ],
+        connections: ["etc"],
+        notes: ["O₂ is NOT used as the terminal electron acceptor."]
+      }
+    };
+
+    const ENZYMES = {
+      glycogen_synthase: { name: "Glycogen Synthase", pathway: "glycogen", x: 410, y: 61, role: "Rate-limiting enzyme of glycogenesis; elongates α-1,4 glycogen chains from UDP-glucose.", activators: "Insulin, Glucose-6-P", inhibitors: "Glucagon, Epinephrine (PKA)" },
+      glycogen_phosphorylase: { name: "Glycogen Phosphorylase", pathway: "glycogen", x: 403, y: 127, role: "Rate-limiting enzyme of glycogenolysis; cleaves α-1,4 bonds to release G1P.", activators: "Glucagon, Epinephrine, AMP (muscle), Ca²⁺", inhibitors: "Insulin, ATP, G6P, Glucose (liver)" },
+      hexokinase: { name: "Glucokinase / Hexokinase", pathway: "glycogen", x: 416, y: 173, role: "Phosphorylates glucose to G6P (ATP→ADP), trapping glucose inside cells.", activators: "Insulin / high glucose (glucokinase)", inhibitors: "G6P (Hexokinase I–III)" },
+      g6pase: { name: "Glucose-6-Phosphatase (ER)", pathway: "glycogen", x: 278, y: 254, role: "Liver/kidney ER enzyme bypassing hexokinase to export free glucose into blood.", activators: "Glucagon, Fasting", inhibitors: "Insulin" },
+      g6pd: { name: "G6P Dehydrogenase (G6PD)", pathway: "ppp", x: 643, y: 84, role: "Rate-limiting oxidative step of Pentose Phosphate Pathway producing NADPH.", activators: "NADP⁺, Insulin", inhibitors: "NADPH" },
+      pfk1: { name: "Phosphofructokinase-1 (PFK-1)", pathway: "glycolysis", x: 555, y: 281, role: "Committed, rate-limiting enzyme of glycolysis (F6P → F-1,6-BP).", activators: "AMP, F-2,6-BP, Insulin", inhibitors: "ATP, Citrate, Glucagon" },
+      fbpase1: { name: "Fructose-1,6-Bisphosphatase", pathway: "glycolysis", x: 407, y: 274, role: "Key gluconeogenesis bypass reversing PFK-1 (F-1,6-BP → F6P).", activators: "Citrate, ATP, Glucagon", inhibitors: "AMP, F-2,6-BP" },
+      pepck: { name: "PEP Carboxykinase (PEPCK)", pathway: "glycolysis", x: 404, y: 533, role: "Converts OAA → PEP + CO₂ (uses GTP) in gluconeogenesis bypass.", activators: "Glucagon, Cortisol", inhibitors: "Insulin" },
+      pk: { name: "Pyruvate Kinase (PK)", pathway: "glycolysis", x: 556, y: 552, role: "Final irreversible step of glycolysis (PEP → Pyruvate, +ATP).", activators: "F-1,6-BP, Insulin", inhibitors: "ATP, Alanine, Glucagon" },
+      hmg_reductase: { name: "HMG-CoA Reductase", pathway: "fa_synthesis", x: 669, y: 439, role: "Rate-limiting enzyme of cholesterol biosynthesis (target of statins).", activators: "Insulin, Thyroid hormone", inhibitors: "Cholesterol, Statins, Glucagon" },
+      acc: { name: "Acetyl-CoA Carboxylase (ACC)", pathway: "fa_synthesis", x: 820, y: 537, role: "Committed step of fatty acid synthesis (Acetyl-CoA → Malonyl-CoA).", activators: "Insulin, Citrate", inhibitors: "Glucagon, AMPK, Palmitoyl-CoA" },
+      cpt1: { name: "CPT-I (Carnitine Acyltransferase I)", pathway: "beta_ox", x: 1047, y: 591, role: "Gatekeeper transferring long-chain fatty acyl-CoAs to carnitine for mito entry.", activators: "Glucagon (low Malonyl-CoA)", inhibitors: "Malonyl-CoA" },
+      prpp_at: { name: "Glutamine-PRPP Amidotransferase", pathway: "nucleotides", x: 1537, y: 97, role: "Committed step of de novo purine synthesis.", activators: "PRPP", inhibitors: "AMP, GMP, IMP" },
+      cps2: { name: "Carbamoyl-P Synthetase II (CPS II)", pathway: "nucleotides", x: 1686, y: 97, role: "Cytosolic enzyme for committed step of pyrimidine synthesis.", activators: "ATP, PRPP", inhibitors: "UTP" },
+      pyruvate_carboxylase: { name: "Pyruvate Carboxylase", pathway: "krebs", x: 407, y: 729, role: "Mitochondrial enzyme converting Pyruvate → Oxaloacetate (first step of gluconeogenesis bypass).", activators: "Acetyl-CoA", inhibitors: "ADP" },
+      pdh: { name: "Pyruvate Dehydrogenase Complex (E1·E2·E3)", pathway: "krebs", x: 588, y: 724, role: "Links glycolysis to TCA cycle: Pyruvate + CoA-SH + NAD⁺ → Acetyl-CoA + NADH + CO₂.", activators: "Insulin, Ca²⁺, ADP, Pyruvate", inhibitors: "Acetyl-CoA, NADH, ATP" },
+      idh: { name: "Isocitrate Dehydrogenase", pathway: "krebs", x: 632, y: 816, role: "Rate-limiting Krebs cycle enzyme producing NADH and CO₂.", activators: "ADP, Ca²⁺, NAD⁺", inhibitors: "ATP, NADH" },
+      cps1: { name: "Carbamoyl-P Synthetase I (CPS I)", pathway: "urea", x: 1330, y: 814, role: "Rate-limiting mitochondrial urea cycle enzyme (NH₃ + CO₂ + 2 ATP → Carbamoyl-P).", activators: "N-acetylglutamate (NAG)", inhibitors: "Low energy state" },
+      rubisco: { name: "Rubisco (RuBP Carboxylase/Oxygenase)", pathway: "calvin", x: 469, y: 1224, role: "Fixes atmospheric CO₂ onto RuBP (C₅) to form two 3-PGA (C₃) molecules in chloroplast stroma.", activators: "Light, Mg²⁺, high pH", inhibitors: "O₂ (photorespiration)" },
+      hsl: { name: "Hormone-Sensitive Lipase (HSL)", pathway: "diet", x: 760, y: 96, role: "Hydrolyzes stored triacylglycerol into 3× free fatty acids (bound to albumin in blood) + glycerol.", activators: "Glucagon, Epinephrine", inhibitors: "Insulin" },
+      gdh: { name: "Glutamate Dehydrogenase (GDH)", pathway: "diet", x: 240, y: 96, role: "Catalyzes oxidative deamination of glutamate (NAD⁺→NADH), releasing free NH₄⁺ routed via alanine to the urea cycle.", activators: "ADP, Leucine", inhibitors: "ATP, GTP, NADH" }
+    };
+
+    const TRANSPORTERS = {
+      glut: { name: "GLUT Transporters (1/2/3/4)", location: "Plasma Membrane", mechanism: "Facilitated diffusion (passive, Na⁺-independent)", cargo: "Glucose across cell membrane (GLUT2 in liver/pancreas, GLUT4 insulin-sensitive in muscle/adipose).", pathway: "glycolysis" },
+      mct: { name: "MCT (Monocarboxylate Transporter)", location: "Plasma Membrane", mechanism: "H⁺-coupled symporter", cargo: "Exports/imports Lactate and Pyruvate (key for Cori cycle).", pathway: "glycolysis" },
+      mpc: { name: "MPC (Mitochondrial Pyruvate Carrier)", location: "Inner Mitochondrial Membrane", mechanism: "H⁺-coupled symporter", cargo: "Imports cytosolic Pyruvate into the mitochondrial matrix for PDH and Pyruvate Carboxylase.", pathway: "krebs" },
+      cic: { name: "CIC (Citrate / Malate Antiporter)", location: "Inner Mitochondrial Membrane", mechanism: "Antiporter", cargo: "Exports Citrate from matrix to cytosol (for fatty acid synthesis) in exchange for Malate.", pathway: "fa_synthesis" },
+      malate_akg: { name: "OGC (Malate / α-Ketoglutarate Antiporter)", location: "Inner Mitochondrial Membrane", mechanism: "Antiporter (Malate-Aspartate shuttle)", cargo: "Shuttles reducing equivalents (NADH) between cytosol and mitochondrial matrix.", pathway: "krebs" },
+      cact: { name: "CACT (Carnitine-Acylcarnitine Translocase)", location: "Inner Mitochondrial Membrane", mechanism: "Antiporter", cargo: "Imports Acylcarnitine into matrix for β-oxidation in exchange for free Carnitine (works with CPT-I & CPT-II).", pathway: "beta_ox" },
+      ornt1: { name: "ORNT1 (Ornithine / Citrulline Antiporter)", location: "Inner Mitochondrial Membrane", mechanism: "Antiporter", cargo: "Exports Citrulline to cytosol and imports Ornithine into matrix to sustain the Urea Cycle.", pathway: "urea" },
+      ant: { name: "ANT (ADP / ATP Translocase)", location: "Inner Mitochondrial Membrane", mechanism: "Electrogenic antiporter", cargo: "Exports newly made ATP⁴⁻ out to cytosol in exchange for ADP³⁻.", pathway: "etc" },
+      pic: { name: "PiC (Phosphate Carrier)", location: "Inner Mitochondrial Membrane", mechanism: "H⁺-coupled symporter", cargo: "Imports inorganic phosphate (Pᵢ) + H⁺ into matrix to fuel ATP Synthase.", pathway: "etc" },
+      sglt1: { name: "SGLT1 (Sodium-Glucose Linked Transporter 1)", location: "Enterocyte Apical Membrane", mechanism: "Secondary active transport (2 Na⁺ symport)", cargo: "Absorbs Glucose and Galactose from SI lumen driven by the Na⁺/K⁺-ATPase gradient.", pathway: "diet" },
+      glut5: { name: "GLUT5 (Fructose Transporter)", location: "Enterocyte Apical Membrane", mechanism: "Facilitated diffusion (passive)", cargo: "Absorbs Fructose from the intestinal lumen into the enterocyte.", pathway: "diet" },
+      glut2_bl: { name: "GLUT2 (Basolateral Monosaccharide Transporter)", location: "Enterocyte Basolateral Membrane", mechanism: "Facilitated diffusion (high-Km)", cargo: "Exports Glucose, Galactose, and Fructose from enterocyte into portal blood.", pathway: "diet" },
+      pept1: { name: "PEPT1 (Oligopeptide Transporter)", location: "Enterocyte Apical Membrane", mechanism: "H⁺-coupled symporter", cargo: "Absorbs dipeptides and tripeptides from the SI lumen (hydrolyzed inside enterocyte).", pathway: "diet" },
+      na_aa: { name: "Na⁺-Amino Acid Symporters", location: "Enterocyte Apical Membrane", mechanism: "Secondary active transport (Na⁺ symport)", cargo: "Absorbs free amino acids from brush border into enterocyte, then out to portal blood.", pathway: "diet" },
+      npc1l1: { name: "NPC1L1 (Niemann-Pick C1-Like 1)", location: "Enterocyte Apical Membrane", mechanism: "Sterol uptake transporter", cargo: "Absorbs dietary cholesterol from mixed micelles (target of ezetimibe).", pathway: "diet" },
+      cd36: { name: "CD36 / FATP4 (Fatty Acid Transporters)", location: "Enterocyte Apical Membrane", mechanism: "Facilitated uptake", cargo: "Imports long-chain free fatty acids (LCFAs) from micelles for TAG re-esterification into chylomicrons.", pathway: "diet" }
+    };
+
+    const METABOLITES = {
+      glycogen: { name: "Glycogen", pathway: "glycogen", info: "Branched glucose polymer stored in liver and skeletal muscle." },
+      g6p: { name: "Glucose-6-P (G6P)", pathway: "glycogen", info: "Major crossroads connecting glycolysis, glycogen, PPP, and blood glucose export." },
+      glucose: { name: "Glucose", pathway: "glycogen", info: "Primary 6-carbon carbohydrate fuel." },
+      pyruvate: { name: "Pyruvate", pathway: "glycolysis", info: "3C product of glycolysis; enters mitochondria via MPC." },
+      lactate: { name: "Lactate", pathway: "glycolysis", info: "Anaerobic reduction product of pyruvate (regenerates NAD⁺)." },
+      acetyl_coa_mito: { name: "Acetyl-CoA", pathway: "krebs", info: "Central 2C hub linking glycolysis, β-oxidation, amino acids, Krebs cycle & ketogenesis." },
+      citrate: { name: "Citrate", pathway: "krebs", info: "First TCA intermediate; exported via CIC to fuel fatty acid synthesis." },
+      oaa: { name: "Oxaloacetate (OAA)", pathway: "krebs", info: "4C acceptor for Acetyl-CoA and starting point for gluconeogenesis." },
+      palmitate: { name: "Palmitate (C₁₆:0)", pathway: "fa_synthesis", info: "Primary saturated fatty acid built by FAS complex." },
+      cholesterol: { name: "Cholesterol", pathway: "fa_synthesis", info: "Sterol lipid precursor to membranes, bile acids, and steroid hormones." },
+      thf: { name: "Tetrahydrofolate (THF)", pathway: "folate", info: "One-carbon carrier derived from folate (B₉)." },
+      sam: { name: "SAM", pathway: "folate", info: "Universal methyl group donor (S-adenosylmethionine)." },
+      urea: { name: "Urea", pathway: "urea", info: "Water-soluble nitrogen waste product excreted by kidneys." },
+      rubp: { name: "RuBP (C₅)", pathway: "calvin", info: "Ribulose-1,5-bisphosphate; 5-carbon CO₂ acceptor in Calvin cycle." },
+      "3pga": { name: "3-PGA (C₃)", pathway: "calvin", info: "First stable product of carbon fixation in Calvin cycle." },
+      g3p_calvin: { name: "G3P (C₃)", pathway: "calvin", info: "Glyceraldehyde-3-phosphate; 2 G3P combine to form 1 glucose." }
+    };
+
+    // =========================================================================
+    // VIEWBOX PAN, ZOOM & SEMANTIC DETAIL ENGINE
+    // =========================================================================
+    const svg = document.getElementById("mapSvg");
+    const viewport = document.getElementById("viewport");
+    const zoomPctEl = document.getElementById("zoomPct");
+    const backBtn = document.getElementById("backToOverview");
+    const drawer = document.getElementById("drawer");
+    const drawerTitle = document.getElementById("drawerTitle");
+    const drawerBadge = document.getElementById("drawerBadge");
+    const drawerComp = document.getElementById("drawerComp");
+    const drawerBody = document.getElementById("drawerBody");
+    const tooltip = document.getElementById("tooltip");
+    const highlightLayer = document.getElementById("highlightLayer");
+    const lodDot = document.getElementById("lodDot");
+    const lodText = document.getElementById("lodText");
+    const detailToggle = document.getElementById("detailToggle");
+
+    let vb = { ...FULL_VB };
+    let animFrame = null;
+    let activePathwayId = null;
+    let forceDetails = false;
+
+    function updateLOD(zoomPct) {
+      const show = forceDetails || zoomPct >= 140;
+      svg.classList.toggle("show-detail", show);
+      if (show) {
+        lodDot.className = "w-2 h-2 rounded-full bg-teal-500";
+        lodText.textContent = forceDetails ? "Detailed view pinned" : "Detailed view active (enzymes & transporters)";
+      } else {
+        lodDot.className = "w-2 h-2 rounded-full bg-slate-400";
+        lodText.textContent = "Overview (zoom ≥140% for reaction details)";
+      }
+    }
+
+    function applyViewBox() {
+      svg.setAttribute("viewBox", `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+      const zoom = Math.round((FULL_VB.w / vb.w) * 100);
+      zoomPctEl.textContent = zoom + "%";
+      backBtn.classList.toggle("hidden", zoom <= 112 && !activePathwayId);
+      updateLOD(zoom);
+    }
+
+    function animateToViewBox(target, duration = 420) {
+      if (animFrame) cancelAnimationFrame(animFrame);
+      const start = { ...vb };
+      const t0 = performance.now();
+      const ease = t => 1 - Math.pow(1 - t, 3);
+      function step(now) {
+        const p = Math.min(1, (now - t0) / duration);
+        const e = ease(p);
+        vb.x = start.x + (target.x - start.x) * e;
+        vb.y = start.y + (target.y - start.y) * e;
+        vb.w = start.w + (target.w - start.w) * e;
+        vb.h = start.h + (target.h - start.h) * e;
+        applyViewBox();
+        if (p < 1) animFrame = requestAnimationFrame(step);
+        else animFrame = null;
+      }
+      animFrame = requestAnimationFrame(step);
+    }
+
+    function fitBoxToAspect(box, pad = 28) {
+      const rect = viewport.getBoundingClientRect();
+      const vAspect = rect.width / Math.max(1, rect.height);
+      let bw = box.w + pad * 2;
+      let bh = box.h + pad * 2;
+      const bAspect = bw / bh;
+      const cx = box.x + box.w / 2;
+      const cy = box.y + box.h / 2;
+      if (bAspect > vAspect) bh = bw / vAspect;
+      else bw = bh * vAspect;
+      const drawerOffset = drawer.classList.contains("closed") ? 0 : (bw * 0.14);
+      return {
+        x: cx - bw / 2 + drawerOffset,
+        y: cy - bh / 2,
+        w: Math.max(240, Math.min(FULL_VB.w * 1.4, bw)),
+        h: Math.max(180, Math.min(FULL_VB.h * 1.4, bh))
+      };
+    }
+
+    function clearPulse() { highlightLayer.innerHTML = ""; }
+    function showPulse(x, y, r = 24) {
+      highlightLayer.innerHTML = `
+        <circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#2563eb" stroke-width="4" class="pulse-ring" />
+        <circle cx="${x}" cy="${y}" r="${r * 0.72}" fill="none" stroke="#0d9488" stroke-width="2.5" />
+      `;
+    }
+
+    function resetMap() {
+      activePathwayId = null;
+      svg.classList.remove("dim-others");
+      document.querySelectorAll(".pathway-zone").forEach(z => z.classList.remove("active-zone"));
+      drawer.classList.add("closed");
+      clearPulse();
+      animateToViewBox(FULL_VB, 380);
+      document.getElementById("pathwaySelect").value = "";
+    }
+
+    function focusPathway(id) {
+      const p = PATHWAYS[id];
+      if (!p) return;
+      activePathwayId = id;
+      clearPulse();
+      svg.classList.add("dim-others");
+      document.querySelectorAll(".pathway-zone").forEach(z => z.classList.toggle("active-zone", z.dataset.pathway === id));
+      document.getElementById("pathwaySelect").value = id;
+      renderPathwayDrawer(id);
+      drawer.classList.remove("closed");
+      const vbAdj = id === "diet" ? p.viewBox : { x: p.viewBox.x, y: p.viewBox.y + Y_OFF, w: p.viewBox.w, h: p.viewBox.h };
+      animateToViewBox(fitBoxToAspect(vbAdj, 26), 460);
+    }
+
+    function focusEnzyme(id) {
+      const e = ENZYMES[id];
+      if (!e) return;
+      activePathwayId = e.pathway;
+      svg.classList.add("dim-others");
+      document.querySelectorAll(".pathway-zone").forEach(z => z.classList.toggle("active-zone", z.dataset.pathway === e.pathway));
+      renderEnzymeDrawer(id);
+      drawer.classList.remove("closed");
+      const ey = e.pathway === "diet" ? e.y : e.y + Y_OFF;
+      showPulse(e.x, ey, 28);
+      animateToViewBox(fitBoxToAspect({ x: e.x - 165, y: ey - 115, w: 330, h: 230 }, 24), 450);
+    }
+
+    function focusTransporter(id) {
+      const t = TRANSPORTERS[id];
+      if (!t) return;
+      activePathwayId = t.pathway;
+      svg.classList.remove("dim-others");
+      renderTransporterDrawer(id);
+      drawer.classList.remove("closed");
+      const el = document.querySelector(`[data-transporter="${id}"]`);
+      if (el) {
+        const bb = el.getBBox();
+        const ctm = el.getCTM();
+        const cx = (ctm ? ctm.e : 0) + bb.x + bb.width / 2;
+        const cy = (ctm ? ctm.f : 0) + bb.y + bb.height / 2;
+        showPulse(cx, cy, 28);
+        animateToViewBox(fitBoxToAspect({ x: cx - 190, y: cy - 130, w: 380, h: 260 }, 24), 450);
+      }
+    }
+
+    function focusMetabolite(id) {
+      const m = METABOLITES[id];
+      if (!m) return;
+      focusPathway(m.pathway);
+      const node = document.querySelector(`[data-met="${id}"] rect`);
+      if (node) {
+        const cx = parseFloat(node.getAttribute("x")) + parseFloat(node.getAttribute("width")) / 2;
+        const cy = parseFloat(node.getAttribute("y")) + parseFloat(node.getAttribute("height")) / 2 + (m.pathway === "diet" ? 0 : Y_OFF);
+        showPulse(cx, cy, 22);
+      }
+      renderMetaboliteDrawer(id);
+    }
+
+    // =========================================================================
+    // DRAWER RENDERERS
+    // =========================================================================
+    let currentDietTab = "protein";
+
+    function getDietMiniDiagram(tab = "protein") {
+      const tabs = [
+        { id: "protein", label: "Protein" },
+        { id: "carbs", label: "Carbs" },
+        { id: "lipids", label: "Lipids" }
+      ];
+      const tabBar = `<div class="flex gap-1 mb-2 bg-slate-100 p-0.5 rounded-lg">
+        ${tabs.map(t => `<button type="button" data-diet-tab="${t.id}" class="flex-1 py-1 text-[10px] font-bold rounded-md transition-colors ${tab === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}">${t.label}</button>`).join("")}
+      </div>`;
+
+      let svg = "";
+      if (tab === "protein") {
+        svg = `<svg viewBox="0 0 320 158" class="w-full h-auto rounded-lg border border-teal-200 bg-white">
+          <rect x="0" y="0" width="90" height="158" fill="#f0fdfa"/>
+          <rect x="90" y="0" width="150" height="158" fill="#fefce8"/>
+          <rect x="240" y="0" width="80" height="158" fill="#fef2f2"/>
+          <path d="M 90 0 Q 98 8 90 16 Q 98 24 90 32 Q 98 40 90 48 Q 98 56 90 64 Q 98 72 90 80 Q 98 88 90 96 Q 98 104 90 112 Q 98 120 90 128 Q 98 136 90 144 Q 98 152 90 158" fill="none" stroke="#0d9488" stroke-width="2.2"/>
+          <line x1="240" y1="0" x2="240" y2="158" stroke="#be123c" stroke-width="2"/>
+          <text x="45" y="14" font-size="7.5" font-weight="800" fill="#0f766e" text-anchor="middle">GI LUMEN</text>
+          <text x="165" y="14" font-size="7.5" font-weight="800" fill="#854d0e" text-anchor="middle">ENTEROCYTE</text>
+          <text x="280" y="14" font-size="7.5" font-weight="800" fill="#9f1239" text-anchor="middle">BLOOD</text>
+          <text x="45" y="38" font-size="7" font-weight="700" fill="#0f172a" text-anchor="middle">Protein</text>
+          <path d="M 45 43 L 45 58" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+          <text x="45" y="53" font-size="5.5" fill="#475569" text-anchor="middle">Pepsin / Trypsin</text>
+          <text x="45" y="68" font-size="6.8" font-weight="700" fill="#0f766e" text-anchor="middle">Di/Tripeptides</text>
+          <text x="45" y="114" font-size="6.8" font-weight="700" fill="#0f766e" text-anchor="middle">Free AAs</text>
+          <rect x="78" y="60" width="32" height="20" rx="4" fill="#5eead4" stroke="#0f766e" stroke-width="1.2"/>
+          <text x="94" y="69" font-size="5.6" font-weight="800" fill="#0f4c45" text-anchor="middle">PEPT1</text>
+          <text x="94" y="76" font-size="4.8" font-weight="700" fill="#0f4c45" text-anchor="middle">H⁺</text>
+          <rect x="78" y="102" width="32" height="20" rx="4" fill="#5eead4" stroke="#0f766e" stroke-width="1.2"/>
+          <text x="94" y="111" font-size="5.2" font-weight="800" fill="#0f4c45" text-anchor="middle">Na⁺-AA</text>
+          <text x="94" y="118" font-size="4.8" font-weight="700" fill="#0f4c45" text-anchor="middle">symport</text>
+          <path d="M 112 70 L 144 70" stroke="#0f766e" stroke-width="1.3" marker-end="url(#arrTeal)"/>
+          <rect x="146" y="56" width="60" height="26" rx="5" fill="#fef9c3" stroke="#ca8a04" stroke-width="1"/>
+          <text x="176" y="67" font-size="5.6" font-weight="700" fill="#713f12" text-anchor="middle">Intracellular</text>
+          <text x="176" y="76" font-size="5.6" font-weight="700" fill="#713f12" text-anchor="middle">Peptidases</text>
+          <path d="M 176 84 L 176 104" stroke="#334155" stroke-width="1.2" marker-end="url(#arr)"/>
+          <text x="176" y="114" font-size="7" font-weight="700" fill="#0f172a" text-anchor="middle">Free Amino Acids</text>
+          <path d="M 112 112 L 142 112" stroke="#0f766e" stroke-width="1.3" marker-end="url(#arrTeal)"/>
+          <rect x="226" y="96" width="28" height="24" rx="4" fill="#fda4af" stroke="#be123c" stroke-width="1.2"/>
+          <text x="240" y="110" font-size="5" font-weight="800" fill="#881337" text-anchor="middle">AA exit</text>
+          <path d="M 208 109 L 224 109" stroke="#be123c" stroke-width="1.3"/>
+          <path d="M 255 109 L 274 109" stroke="#be123c" stroke-width="1.4" marker-end="url(#arr)"/>
+          <text x="282" y="96" font-size="6.4" font-weight="700" fill="#9f1239" text-anchor="middle">Portal vein</text>
+          <text x="282" y="122" font-size="6" font-weight="600" fill="#475569" text-anchor="middle">→ Liver</text>
+          <text x="165" y="146" font-size="5.5" fill="#64748b" text-anchor="middle">Brush border microvilli → basolateral exit to portal blood</text>
+        </svg>`;
+      } else if (tab === "carbs") {
+        svg = `<svg viewBox="0 0 320 158" class="w-full h-auto rounded-lg border border-blue-200 bg-white">
+          <rect x="0" y="0" width="90" height="158" fill="#eff6ff"/>
+          <rect x="90" y="0" width="150" height="158" fill="#fefce8"/>
+          <rect x="240" y="0" width="80" height="158" fill="#fef2f2"/>
+          <path d="M 90 0 Q 98 8 90 16 Q 98 24 90 32 Q 98 40 90 48 Q 98 56 90 64 Q 98 72 90 80 Q 98 88 90 96 Q 98 104 90 112 Q 98 120 90 128 Q 98 136 90 144 Q 98 152 90 158" fill="none" stroke="#1d4ed8" stroke-width="2.2"/>
+          <line x1="240" y1="0" x2="240" y2="158" stroke="#be123c" stroke-width="2"/>
+          <text x="45" y="14" font-size="7.5" font-weight="800" fill="#1e40af" text-anchor="middle">GI LUMEN</text>
+          <text x="165" y="14" font-size="7.5" font-weight="800" fill="#854d0e" text-anchor="middle">ENTEROCYTE</text>
+          <text x="280" y="14" font-size="7.5" font-weight="800" fill="#9f1239" text-anchor="middle">BLOOD</text>
+          <text x="45" y="34" font-size="7" font-weight="700" fill="#0f172a" text-anchor="middle">Starch</text>
+          <path d="M 45 39 L 45 53" stroke="#1d4ed8" stroke-width="1.2" marker-end="url(#arrBlue)"/>
+          <text x="45" y="49" font-size="5" fill="#475569" text-anchor="middle">α-Amylase</text>
+          <text x="45" y="64" font-size="6.4" font-weight="700" fill="#1e40af" text-anchor="middle">Glc / Gal</text>
+          <text x="45" y="108" font-size="6.4" font-weight="700" fill="#1e40af" text-anchor="middle">Fructose</text>
+          <rect x="76" y="54" width="36" height="22" rx="4" fill="#5eead4" stroke="#0f766e" stroke-width="1.2"/>
+          <text x="94" y="64" font-size="5.6" font-weight="800" fill="#0f4c45" text-anchor="middle">SGLT1</text>
+          <text x="94" y="72" font-size="4.6" font-weight="700" fill="#0f4c45" text-anchor="middle">2 Na⁺</text>
+          <rect x="76" y="96" width="36" height="20" rx="4" fill="#5eead4" stroke="#0f766e" stroke-width="1.2"/>
+          <text x="94" y="108" font-size="5.6" font-weight="800" fill="#0f4c45" text-anchor="middle">GLUT5</text>
+          <path d="M 114 65 L 220 79" stroke="#1d4ed8" stroke-width="1.3" marker-end="url(#arrBlue)"/>
+          <path d="M 114 106 L 220 90" stroke="#1d4ed8" stroke-width="1.3" marker-end="url(#arrBlue)"/>
+          <rect x="224" y="72" width="32" height="28" rx="4" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.2"/>
+          <text x="240" y="84" font-size="5.6" font-weight="800" fill="#1e3a8a" text-anchor="middle">GLUT2</text>
+          <text x="240" y="93" font-size="4.6" font-weight="700" fill="#1e3a8a" text-anchor="middle">facilit.</text>
+          <rect x="222" y="118" width="36" height="20" rx="4" fill="#fde68a" stroke="#b45309" stroke-width="1.1"/>
+          <text x="240" y="127" font-size="4.8" font-weight="800" fill="#78350f" text-anchor="middle">Na⁺/K⁺</text>
+          <text x="240" y="134" font-size="4.4" fill="#78350f" text-anchor="middle">ATPase</text>
+          <path d="M 257 86 L 278 86" stroke="#be123c" stroke-width="1.4" marker-end="url(#arr)"/>
+          <text x="284" y="76" font-size="6.4" font-weight="700" fill="#9f1239" text-anchor="middle">Portal</text>
+          <text x="284" y="100" font-size="6" font-weight="600" fill="#475569" text-anchor="middle">→ Liver</text>
+          <text x="165" y="148" font-size="5.4" fill="#64748b" text-anchor="middle">Brush border: Maltase, Sucrase, Lactase, Isomaltase</text>
+        </svg>`;
+      } else {
+        svg = `<svg viewBox="0 0 320 158" class="w-full h-auto rounded-lg border border-amber-200 bg-white">
+          <rect x="0" y="0" width="90" height="158" fill="#fffbeb"/>
+          <rect x="90" y="0" width="150" height="158" fill="#fefce8"/>
+          <rect x="240" y="0" width="80" height="158" fill="#f0fdf4"/>
+          <path d="M 90 0 Q 98 8 90 16 Q 98 24 90 32 Q 98 40 90 48 Q 98 56 90 64 Q 98 72 90 80 Q 98 88 90 96 Q 98 104 90 112 Q 98 120 90 128 Q 98 136 90 144 Q 98 152 90 158" fill="none" stroke="#b45309" stroke-width="2.2"/>
+          <line x1="240" y1="0" x2="240" y2="158" stroke="#15803d" stroke-width="2"/>
+          <text x="45" y="14" font-size="7.5" font-weight="800" fill="#92400e" text-anchor="middle">GI LUMEN</text>
+          <text x="165" y="14" font-size="7.5" font-weight="800" fill="#854d0e" text-anchor="middle">ENTEROCYTE (sER)</text>
+          <text x="280" y="14" font-size="7.2" font-weight="800" fill="#166534" text-anchor="middle">LACTEAL</text>
+          <circle cx="44" cy="58" r="21" fill="#fde68a" stroke="#d97706" stroke-width="1.4" stroke-dasharray="3 2"/>
+          <text x="44" y="55" font-size="5.6" font-weight="800" fill="#78350f" text-anchor="middle">Mixed</text>
+          <text x="44" y="63" font-size="5.6" font-weight="800" fill="#78350f" text-anchor="middle">Micelle</text>
+          <text x="44" y="92" font-size="5.2" fill="#475569" text-anchor="middle">Bile + Lipase</text>
+          <text x="44" y="100" font-size="5.2" fill="#475569" text-anchor="middle">→ 2-MAG + FFA</text>
+          <rect x="76" y="46" width="34" height="20" rx="4" fill="#fcd34d" stroke="#b45309" stroke-width="1.2"/>
+          <text x="93" y="58" font-size="5.2" font-weight="800" fill="#78350f" text-anchor="middle">NPC1L1</text>
+          <rect x="76" y="76" width="34" height="20" rx="4" fill="#fcd34d" stroke="#b45309" stroke-width="1.2"/>
+          <text x="93" y="88" font-size="5.2" font-weight="800" fill="#78350f" text-anchor="middle">CD36</text>
+          <path d="M 112 68 L 136 68" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrAmber)"/>
+          <rect x="138" y="44" width="76" height="46" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+          <text x="176" y="58" font-size="5.8" font-weight="800" fill="#92400e" text-anchor="middle">Re-esterify → TAG</text>
+          <text x="176" y="69" font-size="5.4" fill="#78350f" text-anchor="middle">+ ApoB-48</text>
+          <text x="176" y="80" font-size="6" font-weight="800" fill="#b45309" text-anchor="middle">Chylomicron</text>
+          <circle cx="278" cy="68" r="18" fill="#bbf7d0" stroke="#15803d" stroke-width="1.4"/>
+          <text x="278" y="66" font-size="5" font-weight="800" fill="#14532d" text-anchor="middle">Lymph</text>
+          <text x="278" y="74" font-size="4.8" fill="#166534" text-anchor="middle">→ Blood</text>
+          <path d="M 216 68 L 258 68" stroke="#15803d" stroke-width="1.5" marker-end="url(#arrGreen)"/>
+          <text x="165" y="122" font-size="5.6" font-weight="700" fill="#92400e" text-anchor="middle">SCFA / MCFA skip chylomicrons → portal blood</text>
+          <text x="165" y="144" font-size="5.2" fill="#64748b" text-anchor="middle">LPL hydrolyzes chylomicron TAG in peripheral tissues</text>
+        </svg>`;
+      }
+      return `<div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Enterocyte Absorption Diagram</h3>${tabBar}${svg}</div>`;
+    }
+
+    function getMiniDiagram(id) {
+      if (id === "diet") return getDietMiniDiagram(currentDietTab);
+      if (id === "beta_ox") {
+        return `<div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Carnitine Shuttle (Outer → Inner Membrane)</h3>
+          <svg viewBox="0 0 320 96" class="w-full h-auto rounded-lg border border-amber-200 bg-white">
+            <rect x="0" y="0" width="96" height="96" fill="#f8fafc"/>
+            <rect x="96" y="0" width="128" height="96" fill="#fef3c7"/>
+            <rect x="224" y="0" width="96" height="96" fill="#fffbeb"/>
+            <line x1="96" y1="0" x2="96" y2="96" stroke="#d97706" stroke-width="2.5"/>
+            <line x1="224" y1="0" x2="224" y2="96" stroke="#b45309" stroke-width="2.5"/>
+            <text x="48" y="14" font-size="6.5" font-weight="800" fill="#475569" text-anchor="middle">CYTOSOL</text>
+            <text x="160" y="14" font-size="6.5" font-weight="800" fill="#92400e" text-anchor="middle">INTERMEMB.</text>
+            <text x="272" y="14" font-size="6.5" font-weight="800" fill="#78350f" text-anchor="middle">MATRIX</text>
+            <text x="48" y="42" font-size="6.2" font-weight="700" text-anchor="middle">Acyl-CoA</text>
+            <text x="48" y="54" font-size="5" fill="#64748b" text-anchor="middle">(+Carnitine)</text>
+            <rect x="82" y="34" width="28" height="22" rx="4" fill="#fde047" stroke="#ca8a04"/>
+            <text x="96" y="47" font-size="5.8" font-weight="800" fill="#713f12" text-anchor="middle">CPT-I</text>
+            <text x="160" y="46" font-size="6.2" font-weight="700" fill="#92400e" text-anchor="middle">Acylcarnitine</text>
+            <rect x="210" y="34" width="28" height="22" rx="4" fill="#99f6e4" stroke="#0f766e"/>
+            <text x="224" y="47" font-size="5.5" font-weight="800" fill="#0f4c45" text-anchor="middle">CACT</text>
+            <text x="272" y="42" font-size="6.2" font-weight="700" text-anchor="middle">Acyl-CoA</text>
+            <text x="272" y="54" font-size="5.2" font-weight="700" fill="#92400e" text-anchor="middle">CPT-II</text>
+            <path d="M 112 45 L 134 45" stroke="#b45309" stroke-width="1.2" marker-end="url(#arrAmber)"/>
+            <path d="M 188 45 L 208 45" stroke="#0f766e" stroke-width="1.2" marker-end="url(#arrTeal)"/>
+            <text x="160" y="76" font-size="5.6" font-weight="700" fill="#b45309" text-anchor="middle">Malonyl-CoA inhibits CPT-I (prevents futile cycle)</text>
+          </svg></div>`;
+      }
+      if (id === "etc") {
+        return `<div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Proton Gradient &amp; ATP Synthase</h3>
+          <svg viewBox="0 0 320 96" class="w-full h-auto rounded-lg border border-indigo-200 bg-white">
+            <rect x="0" y="0" width="320" height="32" fill="#eef2ff"/>
+            <rect x="0" y="32" width="320" height="32" fill="#f3c6bd"/>
+            <rect x="0" y="64" width="320" height="32" fill="#fefce8"/>
+            <text x="8" y="13" font-size="5.8" font-weight="800" fill="#4338ca">HIGH H⁺ (Intermembrane Space)</text>
+            <text x="8" y="88" font-size="5.8" font-weight="800" fill="#854d0e">LOW H⁺ (Matrix)</text>
+            <rect x="26" y="24" width="32" height="48" rx="5" fill="#6366f1"/>
+            <text x="42" y="51" font-size="8" font-weight="800" fill="#fff" text-anchor="middle">I</text>
+            <rect x="74" y="24" width="32" height="48" rx="5" fill="#6366f1"/>
+            <text x="90" y="51" font-size="8" font-weight="800" fill="#fff" text-anchor="middle">III</text>
+            <rect x="122" y="24" width="32" height="48" rx="5" fill="#4f46e5"/>
+            <text x="138" y="51" font-size="8" font-weight="800" fill="#fff" text-anchor="middle">IV</text>
+            <path d="M 42 74 L 42 18" stroke="#dc2626" stroke-width="1.3" marker-end="url(#arr)"/>
+            <path d="M 90 74 L 90 18" stroke="#dc2626" stroke-width="1.3" marker-end="url(#arr)"/>
+            <path d="M 138 74 L 138 18" stroke="#dc2626" stroke-width="1.3" marker-end="url(#arr)"/>
+            <rect x="192" y="22" width="44" height="52" rx="8" fill="#f59e0b"/>
+            <text x="214" y="45" font-size="6.4" font-weight="800" fill="#fff" text-anchor="middle">F₀F₁</text>
+            <text x="214" y="55" font-size="5.5" font-weight="700" fill="#fef3c7" text-anchor="middle">ATP Syn</text>
+            <path d="M 214 10 L 214 82" stroke="#15803d" stroke-width="1.8" marker-end="url(#arrGreen)"/>
+            <rect x="256" y="26" width="46" height="44" rx="5" fill="#99f6e4" stroke="#0f766e"/>
+            <text x="279" y="46" font-size="6" font-weight="800" fill="#0f4c45" text-anchor="middle">ANT</text>
+            <text x="279" y="56" font-size="5" fill="#0f4c45" text-anchor="middle">ATP/ADP</text>
+          </svg></div>`;
+      }
+      if (id === "glycolysis") {
+        return `<div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">3 Irreversible Bypass Steps (GNG)</h3>
+          <svg viewBox="0 0 320 92" class="w-full h-auto rounded-lg border border-sky-200 bg-slate-50">
+            <text x="160" y="15" font-size="6.8" font-weight="800" fill="#0369a1" text-anchor="middle">Glycolysis (↓) vs. Gluconeogenesis Bypass (↑)</text>
+            <rect x="12" y="24" width="90" height="56" rx="6" fill="#fff" stroke="#cbd5e1"/>
+            <text x="57" y="38" font-size="6.2" font-weight="800" fill="#0f172a" text-anchor="middle">1. Glc ↔ G6P</text>
+            <text x="57" y="53" font-size="5.5" fill="#1d4ed8" text-anchor="middle">↓ Hexokinase</text>
+            <text x="57" y="67" font-size="5.5" fill="#b45309" text-anchor="middle">↑ G6Pase (ER)</text>
+            <rect x="115" y="24" width="90" height="56" rx="6" fill="#fff" stroke="#cbd5e1"/>
+            <text x="160" y="38" font-size="6.2" font-weight="800" fill="#0f172a" text-anchor="middle">2. F6P ↔ F-1,6-BP</text>
+            <text x="160" y="53" font-size="5.5" fill="#1d4ed8" text-anchor="middle">↓ PFK-1</text>
+            <text x="160" y="67" font-size="5.5" fill="#b45309" text-anchor="middle">↑ F-1,6-BPase</text>
+            <rect x="218" y="24" width="90" height="56" rx="6" fill="#fff" stroke="#cbd5e1"/>
+            <text x="263" y="38" font-size="6.2" font-weight="800" fill="#0f172a" text-anchor="middle">3. PEP ↔ Pyr</text>
+            <text x="263" y="53" font-size="5.5" fill="#1d4ed8" text-anchor="middle">↓ Pyruvate Kinase</text>
+            <text x="263" y="67" font-size="5.5" fill="#b45309" text-anchor="middle">↑ PC + PEPCK</text>
+          </svg></div>`;
+      }
+      if (id === "anaerobic") {
+        return `<div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Denitrification Electron Cascade</h3>
+          <svg viewBox="0 0 320 62" class="w-full h-auto rounded-lg border border-purple-200 bg-purple-50/50">
+            <text x="28" y="28" font-size="9" font-weight="800" fill="#581c87" text-anchor="middle">NO₃⁻</text>
+            <path d="M 46 25 L 74 25" stroke="#6d28d9" stroke-width="1.4" marker-end="url(#arrPurple)"/>
+            <text x="94" y="28" font-size="9" font-weight="800" fill="#581c87" text-anchor="middle">NO₂⁻</text>
+            <path d="M 114 25 L 142 25" stroke="#6d28d9" stroke-width="1.4" marker-end="url(#arrPurple)"/>
+            <text x="160" y="28" font-size="9" font-weight="800" fill="#581c87" text-anchor="middle">NO</text>
+            <path d="M 176 25 L 204 25" stroke="#6d28d9" stroke-width="1.4" marker-end="url(#arrPurple)"/>
+            <text x="224" y="28" font-size="9" font-weight="800" fill="#581c87" text-anchor="middle">N₂O</text>
+            <path d="M 244 25 L 274 25" stroke="#6d28d9" stroke-width="1.4" marker-end="url(#arrPurple)"/>
+            <text x="294" y="28" font-size="9" font-weight="800" fill="#15803d" text-anchor="middle">N₂</text>
+            <text x="60" y="46" font-size="4.8" fill="#475569" text-anchor="middle">NO₃⁻ red.</text>
+            <text x="128" y="46" font-size="4.8" fill="#475569" text-anchor="middle">NO₂⁻ red.</text>
+            <text x="190" y="46" font-size="4.8" fill="#475569" text-anchor="middle">NO red.</text>
+            <text x="259" y="46" font-size="4.8" fill="#475569" text-anchor="middle">N₂O red.</text>
+          </svg></div>`;
+      }
+      return "";
+    }
+
+        function renderPathwayDrawer(id) {
+      const p = PATHWAYS[id];
+      drawerBadge.textContent = "Pathway";
+      drawerBadge.className = "inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-100 text-sky-700";
+      drawerComp.textContent = p.compartment;
+      drawerTitle.textContent = p.name;
+
+      const stepsHtml = p.steps?.length
+        ? `<div class="space-y-1">
+            ${p.steps.map(s => `<div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-800">${s}</div>`).join("")}
+          </div>`
+        : "";
+
+      const transpHtml = p.transporters?.length
+        ? `<div>
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-teal-700 mb-1.5">Transporters &amp; Shuttles</h3>
+            <div class="flex flex-wrap gap-1.5">
+              ${p.transporters.map(tid => `<button type="button" data-jump-transporter="${tid}" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold text-[11px] border border-teal-200 transition-colors">${TRANSPORTERS[tid].name.split(" (")[0]}</button>`).join("")}
+            </div>
+          </div>`
+        : "";
+
+      const enzHtml = p.enzymes.length
+        ? `<div class="space-y-1.5">
+            ${p.enzymes.map(eid => {
+              const e = ENZYMES[eid];
+              return `<button type="button" data-jump-enzyme="${eid}" class="w-full text-left p-2 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors flex items-start justify-between gap-2">
+                <div><div class="font-bold text-amber-900">${e.name}</div><div class="text-[11px] text-amber-800/80">${e.role}</div></div>
+                <span class="text-amber-600 text-xs font-bold shrink-0">→</span>
+              </button>`;
+            }).join("")}
+          </div>`
+        : `<p class="text-slate-500 italic">No single yellow regulatory control pill highlighted here.</p>`;
+
+      const connHtml = p.connections.map(cid => {
+        const cp = PATHWAYS[cid];
+        return `<button type="button" data-jump-pathway="${cid}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-sky-100 hover:text-sky-800 text-slate-700 font-semibold text-[11px] border border-slate-200 transition-colors">${cp.name.split(" (")[0]}</button>`;
+      }).join("");
+
+      const miniDiagramHtml = getMiniDiagram(id);
+      drawerBody.innerHTML = `
+        <p class="text-slate-700">${p.summary}</p>
+        ${miniDiagramHtml}
+        <div class="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-700 mb-1">Net Reaction / Yield</div>
+          <div class="font-mono text-[10.5px] font-semibold text-indigo-950 whitespace-pre-line">${p.equation}</div>
+        </div>
+        ${stepsHtml ? `<div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Step-by-Step Reactions</h3>${stepsHtml}</div>` : ""}
+        ${transpHtml}
+        <div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Key Regulatory Enzymes</h3>${enzHtml}</div>
+        <div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Notes</h3><ul class="list-disc pl-4 space-y-1 text-slate-600">${p.notes.map(n => `<li>${n}</li>`).join("")}</ul></div>
+        <div><h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Connected Pathways</h3><div class="flex flex-wrap gap-1.5">${connHtml}</div></div>
+      `;
+    }
+
+    function renderEnzymeDrawer(id) {
+      const e = ENZYMES[id];
+      const p = PATHWAYS[e.pathway];
+      drawerBadge.textContent = "Regulatory Enzyme";
+      drawerBadge.className = "inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-yellow-200 text-amber-900";
+      drawerComp.textContent = p.name;
+      drawerTitle.textContent = e.name;
+      drawerBody.innerHTML = `
+        <p class="text-slate-700">${e.role}</p>
+        <div class="grid grid-cols-1 gap-2">
+          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mb-0.5">Activators (+)</div>
+            <div class="font-semibold text-emerald-900">${e.activators}</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-rose-700 mb-0.5">Inhibitors (−)</div>
+            <div class="font-semibold text-rose-900">${e.inhibitors}</div>
+          </div>
+        </div>
+        <button type="button" data-jump-pathway="${e.pathway}" class="w-full py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs transition-colors">View full ${p.name}</button>
+      `;
+    }
+
+    function renderTransporterDrawer(id) {
+      const t = TRANSPORTERS[id];
+      drawerBadge.textContent = "Transporter";
+      drawerBadge.className = "inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-100 text-teal-800";
+      drawerComp.textContent = t.location;
+      drawerTitle.textContent = t.name;
+      drawerBody.innerHTML = `
+        <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-teal-700 mb-0.5">Mechanism</div>
+          <div class="font-semibold text-teal-950">${t.mechanism}</div>
+        </div>
+        <p class="text-slate-700">${t.cargo}</p>
+        <button type="button" data-jump-pathway="${t.pathway}" class="w-full py-2 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs transition-colors">Inspect ${PATHWAYS[t.pathway].name}</button>
+      `;
+    }
+
+    function renderMetaboliteDrawer(id) {
+      const m = METABOLITES[id];
+      const p = PATHWAYS[m.pathway];
+      drawerBadge.textContent = "Metabolite";
+      drawerBadge.className = "inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700";
+      drawerComp.textContent = p.name;
+      drawerTitle.textContent = m.name;
+      drawerBody.innerHTML = `
+        <p class="text-slate-700">${m.info}</p>
+        <button type="button" data-jump-pathway="${m.pathway}" class="w-full py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs transition-colors">Inspect ${p.name}</button>
+      `;
+    }
+
+    drawerBody.addEventListener("click", (ev) => {
+      const tabBtn = ev.target.closest("[data-diet-tab]");
+      if (tabBtn) {
+        currentDietTab = tabBtn.dataset.dietTab;
+        renderPathwayDrawer("diet");
+        return;
+      }
+      const enzBtn = ev.target.closest("[data-jump-enzyme]");
+      if (enzBtn) { focusEnzyme(enzBtn.dataset.jumpEnzyme); return; }
+      const trBtn = ev.target.closest("[data-jump-transporter]");
+      if (trBtn) { focusTransporter(trBtn.dataset.jumpTransporter); return; }
+      const pwBtn = ev.target.closest("[data-jump-pathway]");
+      if (pwBtn) { focusPathway(pwBtn.dataset.jumpPathway); return; }
+    });
+
+    document.getElementById("closeDrawer").addEventListener("click", () => { drawer.classList.add("closed"); clearPulse(); });
+    backBtn.addEventListener("click", resetMap);
+
+    // Drag-Pan & Click
+    let isDragging = false, dragMoved = false, dragStart = { x: 0, y: 0, vbX: 0, vbY: 0 };
+    viewport.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("#drawer, #legend, #backToOverview, #lodBadge")) return;
+      isDragging = true; dragMoved = false;
+      viewport.classList.add("grabbing");
+      dragStart = { x: e.clientX, y: e.clientY, vbX: vb.x, vbY: vb.y };
+      if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+      const rect = viewport.getBoundingClientRect();
+      vb.x = dragStart.vbX - dx * (vb.w / rect.width);
+      vb.y = dragStart.vbY - dy * (vb.h / rect.height);
+      applyViewBox();
+    });
+    window.addEventListener("pointerup", () => { isDragging = false; viewport.classList.remove("grabbing"); });
+
+    svg.addEventListener("click", (e) => {
+      if (dragMoved) return;
+      const tr = e.target.closest(".transporter-node");
+      if (tr && tr.dataset.transporter) { focusTransporter(tr.dataset.transporter); return; }
+      const enz = e.target.closest(".reg-enzyme");
+      if (enz && enz.dataset.enzyme) { focusEnzyme(enz.dataset.enzyme); return; }
+      const met = e.target.closest(".metabolite-node");
+      if (met && met.dataset.met && METABOLITES[met.dataset.met]) { focusMetabolite(met.dataset.met); return; }
+      const banner = e.target.closest(".pathway-banner");
+      if (banner && banner.dataset.pathway) { focusPathway(banner.dataset.pathway); return; }
+      const zone = e.target.closest(".pathway-zone");
+      if (zone && zone.dataset.pathway) { focusPathway(zone.dataset.pathway); return; }
+    });
+
+    viewport.addEventListener("wheel", (e) => {
+      if (e.target.closest("#drawer")) return;
+      e.preventDefault();
+      if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+      const rect = viewport.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) / rect.width;
+      const my = (e.clientY - rect.top) / rect.height;
+      const factor = e.deltaY > 0 ? 1.14 : 0.87;
+      const newW = Math.max(220, Math.min(FULL_VB.w * 1.35, vb.w * factor));
+      const newH = newW * (FULL_VB.h / FULL_VB.w);
+      vb.x += (vb.w - newW) * mx;
+      vb.y += (vb.h - newH) * my;
+      vb.w = newW; vb.h = newH;
+      applyViewBox();
+    }, { passive: false });
+
+    // Hover Tooltips
+    svg.addEventListener("pointermove", (e) => {
+      if (isDragging) { tooltip.classList.remove("show"); return; }
+      const tr = e.target.closest(".transporter-node");
+      const enz = e.target.closest(".reg-enzyme");
+      const met = e.target.closest(".metabolite-node");
+      const banner = e.target.closest(".pathway-banner");
+      let text = "";
+      if (tr && TRANSPORTERS[tr.dataset.transporter]) {
+        text = `<strong>${TRANSPORTERS[tr.dataset.transporter].name}</strong><br><span class="text-teal-300">Transporter · click for mechanism</span>`;
+      } else if (enz && ENZYMES[enz.dataset.enzyme]) {
+        text = `<strong>${ENZYMES[enz.dataset.enzyme].name}</strong><br><span class="text-amber-300">Regulatory enzyme · click to inspect</span>`;
+      } else if (met && METABOLITES[met.dataset.met]) {
+        text = `<strong>${METABOLITES[met.dataset.met].name}</strong><br><span class="text-slate-300">Click to zoom &amp; view notes</span>`;
+      } else if (banner && PATHWAYS[banner.dataset.pathway]) {
+        text = `<strong>${PATHWAYS[banner.dataset.pathway].name}</strong><br><span class="text-sky-300">Click to zoom in for reaction details</span>`;
+      }
+      if (text) {
+        tooltip.innerHTML = text;
+        tooltip.style.left = (e.clientX + 14) + "px";
+        tooltip.style.top = (e.clientY + 14) + "px";
+        tooltip.classList.add("show");
+      } else tooltip.classList.remove("show");
+    });
+    svg.addEventListener("pointerleave", () => tooltip.classList.remove("show"));
+
+    // Toolbar Controls
+    const pathwaySelect = document.getElementById("pathwaySelect");
+    Object.entries(PATHWAYS).forEach(([id, p]) => {
+      const opt = document.createElement("option");
+      opt.value = id; opt.textContent = p.name;
+      pathwaySelect.appendChild(opt);
+    });
+    pathwaySelect.addEventListener("change", () => {
+      if (pathwaySelect.value) focusPathway(pathwaySelect.value);
+      else resetMap();
+    });
+
+    function stepZoom(factor) {
+      const newW = Math.max(220, Math.min(FULL_VB.w * 1.35, vb.w * factor));
+      const newH = newW * (FULL_VB.h / FULL_VB.w);
+      animateToViewBox({ x: vb.x + (vb.w - newW) / 2, y: vb.y + (vb.h - newH) / 2, w: newW, h: newH }, 220);
+    }
+    document.getElementById("zoomInBtn").addEventListener("click", () => stepZoom(0.75));
+    document.getElementById("zoomOutBtn").addEventListener("click", () => stepZoom(1.32));
+    document.getElementById("resetBtn").addEventListener("click", resetMap);
+
+    detailToggle.addEventListener("click", () => {
+      forceDetails = !forceDetails;
+      detailToggle.classList.toggle("bg-teal-500", forceDetails);
+      detailToggle.classList.toggle("text-white", forceDetails);
+      detailToggle.classList.toggle("border-teal-600", forceDetails);
+      applyViewBox();
+    });
+
+    const regToggle = document.getElementById("regToggle");
+    regToggle.addEventListener("click", () => {
+      const active = svg.classList.toggle("reg-focus");
+      regToggle.classList.toggle("bg-yellow-300", active);
+      regToggle.classList.toggle("border-amber-500", active);
+      regToggle.classList.toggle("text-amber-950", active);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") {
+        if (e.key === "Escape") { e.target.blur(); searchResults.classList.add("hidden"); }
+        return;
+      }
+      if (e.key === "Escape" || e.key === "0") resetMap();
+      if (e.key === "+" || e.key === "=") stepZoom(0.78);
+      if (e.key === "-") stepZoom(1.28);
+    });
+
+    // Search
+    const searchIndex = [
+      ...Object.entries(PATHWAYS).map(([id, p]) => ({ id, type: "pathway", label: p.name, sub: p.compartment })),
+      ...Object.entries(ENZYMES).map(([id, e]) => ({ id, type: "enzyme", label: e.name, sub: "Enzyme · " + PATHWAYS[e.pathway].name })),
+      ...Object.entries(TRANSPORTERS).map(([id, t]) => ({ id, type: "transporter", label: t.name, sub: "Transporter · " + t.location })),
+      ...Object.entries(METABOLITES).map(([id, m]) => ({ id, type: "metabolite", label: m.name, sub: "Metabolite · " + PATHWAYS[m.pathway].name }))
+    ];
+    const searchInput = document.getElementById("searchInput");
+    const searchResults = document.getElementById("searchResults");
+    const clearSearch = document.getElementById("clearSearch");
+
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      clearSearch.classList.toggle("hidden", !q);
+      if (!q) { searchResults.classList.add("hidden"); return; }
+      const matches = searchIndex.filter(it => it.label.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q)).slice(0, 12);
+      if (!matches.length) searchResults.innerHTML = `<div class="px-3 py-2 text-xs text-slate-500">No matches for "${q}"</div>`;
+      else {
+        searchResults.innerHTML = matches.map(m => {
+          const badge = m.type === "enzyme" ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-yellow-200 text-amber-900">ENZ</span>`
+            : m.type === "transporter" ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">TRANS</span>`
+            : m.type === "pathway" ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">PATH</span>`
+            : `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">MET</span>`;
+          return `<button type="button" data-res-type="${m.type}" data-res-id="${m.id}" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 flex items-center justify-between gap-2 transition-colors">
+            <div class="min-w-0"><div class="text-xs font-semibold text-slate-900 truncate">${m.label}</div><div class="text-[10px] text-slate-500 truncate">${m.sub}</div></div>${badge}
+          </button>`;
+        }).join("");
+      }
+      searchResults.classList.remove("hidden");
+    });
+    searchResults.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-res-id]");
+      if (!btn) return;
+      const { resType, resId } = btn.dataset;
+      searchResults.classList.add("hidden");
+      searchInput.value = btn.querySelector(".font-semibold").textContent;
+      clearSearch.classList.remove("hidden");
+      if (resType === "pathway") focusPathway(resId);
+      else if (resType === "enzyme") focusEnzyme(resId);
+      else if (resType === "transporter") focusTransporter(resId);
+      else if (resType === "metabolite") focusMetabolite(resId);
+    });
+    clearSearch.addEventListener("click", () => { searchInput.value = ""; clearSearch.classList.add("hidden"); searchResults.classList.add("hidden"); });
+    document.addEventListener("click", (e) => { if (!e.target.closest("#searchInput, #searchResults")) searchResults.classList.add("hidden"); });
+
+    applyViewBox();
+  </script>
+</body>
+</html>
