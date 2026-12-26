@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RACP Knowledge Guides</title>
+  <style>
+    :root {
+      --green:#D4F1E4;
+      --green-dark:#3f7b5b;
+      --pink:#FFB6A3;
+      --pink-dark:#E88D75;
+      --ink:#2c3e50;
+      --border:#c4e3d0;
+      --muted:#5d6d7e;
+    }
+    * { box-sizing:border-box; }
+    body, body * { font-family:Georgia, "Times New Roman", serif !important; }
+    body {
+      max-width:1200px;
+      margin:clamp(24px,6vw,80px) auto;
+      padding:0 clamp(16px,4vw,40px);
+      color:#333;
+      background:#fff;
+    }
+    h1 { margin:0; color:var(--ink); }
+    h2 { margin:0; color:var(--ink); }
+    .header {
+      background:var(--green);
+      padding:24px 28px;
+      border-radius:8px;
+      box-shadow:0 2px 5px rgba(0,0,0,.1);
+      margin-bottom:18px;
+    }
+    .guide-note {
+      margin:0 0 16px;
+      padding:12px 14px;
+      border-left:3px solid var(--green-dark);
+      background:#f6fbf8;
+      color:var(--ink);
+    }
+    .search {
+      width:100%;
+      margin:0 0 16px;
+      padding:12px 14px;
+      border:1px solid var(--border);
+      border-radius:7px;
+      background:#fff;
+      color:var(--ink);
+    }
+    .search:focus { outline:none; border-color:#6fa781; }
+    .guides {
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+      gap:12px;
+    }
+    .guide-card {
+      border:1px solid var(--border);
+      border-radius:8px;
+      background:#fff;
+      overflow:hidden;
+    }
+    .guide-card button {
+      width:100%;
+      border:none;
+      background:var(--pink) !important;
+      color:var(--ink) !important;
+      min-height:58px;
+      padding:12px 14px;
+      text-align:left;
+      cursor:pointer;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+    }
+    .guide-card button:hover { background:var(--pink-dark) !important; }
+    .guide-card button strong { font-size:0.95rem; }
+    .guide-card button span { color:var(--muted); font-size:0.76rem; white-space:nowrap; }
+    .guide-content {
+      display:none;
+      padding:10px 18px 14px;
+      color:var(--ink);
+    }
+    .guide-card.open .guide-content { display:block; }
+    .guide-section { margin:0 0 16px; }
+    .guide-section:last-child { margin-bottom:0; }
+    .guide-section h3 { margin:0 0 6px; font-size:0.92rem; color:var(--green-dark); }
+    .guide-content ul { margin:0; padding-left:20px; }
+    .guide-content li { padding:3px 0; }
+    .empty { display:none; padding:18px; color:var(--muted); }
+    details {
+      position:fixed;
+      top:12px;
+      left:12px;
+      z-index:10000;
+    }
+    summary {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      width:42px;
+      height:40px;
+      padding:0;
+      cursor:pointer;
+      background:#D4F1E4;
+      color:var(--ink);
+      font-size:18px;
+      font-weight:bold;
+      border:1px solid #b6d9c3;
+      border-radius:6px;
+      box-shadow:0 2px 5px rgba(0,0,0,.15);
+      list-style:none;
+    }
+    summary::-webkit-details-marker { display:none; }
+    summary:hover { background:var(--pink); }
+    .menu-links {
+      min-width:170px;
+      margin-top:6px;
+      padding:8px;
+      background:#fff;
+      border:1px solid var(--border);
+      border-radius:6px;
+      box-shadow:0 2px 8px rgba(0,0,0,.15);
+    }
+    .menu-links a {
+      display:block;
+      padding:8px;
+      color:var(--ink);
+      text-decoration:none;
+    }
+    @media (max-width:600px) {
+      body { margin:70px auto; padding:0 18px; }
+      .header { padding:20px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <details aria-label="Main navigation">
+    <summary aria-label="Toggle navigation"><span aria-hidden="true">&#9776;</span></summary>
+    <div class="menu-links">
+      <a href="bpt.html">MCQ</a>
+      <a href="knowledge-guides.html">Knowledge Guides</a>
+      <a href="index.html">Home</a>
+      <a href="writingtools.html">Writing Tools</a>
+      <a href="notes.html">Notes</a>
+    </div>
+  </details>
+
+  <header class="header">
+    <h1>RACP Knowledge Guides</h1>
+  </header>
+
+  <main>
+    <p class="guide-note">For each presentation and condition, the guide expects you to recognise and assess it, take an appropriate history and examination, develop a differential, arrange and interpret investigations, and provide evidence-based management. Consider complications and prevention, quality of life, individual and social factors, and multidisciplinary care; seek expert advice for less common or complex conditions.</p>
+    <input id="guide-search" class="search" type="search" placeholder="Search guides, topics, and subpoints..." aria-label="Search knowledge guides and topics">
+    <div id="guides" class="guides"></div>
+    <p id="empty" class="empty">No matching knowledge guides or topics.</p>
+  </main>
+
+  <script>
+    const topic = (label, ...children) => ({
+      label,
+      children: children.map(child => typeof child === "string" ? topic(child) : child)
+    });
+    const section = (title, ...items) => ({
+      title,
+      items: items.map(item => typeof item === "string" ? topic(item) : item)
+    });
+    const guides = [
+      { name:"Cardiology", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Breathlessness", "Chest pain", "Oedema", "Palpitations", "Syncope"),
+          topic("Conditions",
+            topic("Acute coronary syndromes", "Non-ST elevation myocardial infarction (NSTEMI)", "ST-elevation myocardial infarction (STEMI)"),
+            "Acute pericarditis", "Aortopathy",
+            topic("Cardiac arrhythmias", "Atrial fibrillation", "Atrial flutter", "Atrioventricular node conduction block", "Bundle-branch and fascicular block", "Sinus node dysfunction", "Supraventricular tachycardia", "Ventricular tachycardia"),
+            topic("Heart failure", "Preserved ejection fraction", "Reduced ejection fraction", "Valvular"),
+            topic("Hypertension", "Pulmonary", "Systemic, primary and secondary"),
+            "Infective endocarditis", "Lipoprotein disorders", "Rheumatic heart disease", "Stable ischaemic heart disease", "Valvular heart disease")),
+        section("Less common or more complex presentations and conditions",
+          topic("Advanced arrhythmias and channelopathies", "Arrhythmogenic right ventricular cardiomyopathy", "Brugada syndrome", "Long QT syndrome", "Wolff–Parkinson–White syndrome"),
+          topic("Cardiomyopathy", "Dilated", "Hypertrophic", "Restrictive"),
+          "Cardiovascular manifestations of systemic and chronic disease (including amyloidosis, diabetes mellitus, HIV, renal disease, rheumatoid arthritis, systemic lupus erythematosus, and thyroid disease)",
+          "Cholesterol embolus",
+          topic("Congenital heart disease", "Atrial and ventricular septal defects", "Coarctation of the aorta", "Eisenmenger syndrome", "Marfan syndrome", "Tetralogy of Fallot (TOF)", "Transposition of the great arteries"),
+          topic("Pericardial disease", "Constrictive pericarditis", "Dressler syndrome", "Pericardial effusion and tamponade"),
+          "Peripheral vascular disease"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Anatomy and physiology of the cardiovascular system", "Coronary blood flow", "Lipid metabolism", "Pathophysiology of heart failure",
+          topic("Pharmacology of major drug classes", "Antiarrhythmic drugs", "Anticoagulant drugs", "Antiplatelet drugs", "Beta blockers", "Calcium channel blockers", "Diuretics", "Lipid-modifying agents", "Nitrates and antianginals", "Renin-angiotensin-aldosterone inhibitors"),
+          "Regulation of arterial blood pressure and the role of the renin–angiotensin–aldosterone system", "Regulation of cardiac output", "Risk markers and primary prevention of cardiovascular disease", "Vascular biology and the pathophysiology of atherosclerosis"),
+        section("Investigations, procedures, and clinical assessment tools",
+          topic("Investigations", "Ankle-brachial index and arterial Dopplers", "Blood tests (including troponin and B-type natriuretic peptide)", "Cardiac MRI", "Coronary angiography", "CT coronary angiography and coronary calcium score", "Duplex ultrasound scans", "Echocardiography, including stress echocardiography", "Electrocardiography", "Exercise stress testing", "Holter monitoring", "Myocardial perfusion scans"),
+          topic("Procedures and devices (know indications)", "Cardiac resynchronisation therapy", "Defibrillators", "Pacemakers")),
+        section("Important specific issues",
+          "Restrictions on driving following cardiac illness, as identified by the statutory body",
+          "Incidence of, and risk factors for, cardiovascular disease in individuals and patient groups, including elderly patients and Māori and Aboriginal and Torres Strait Islander peoples")
+      ]},
+      { name:"Dermatology", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Cutaneous drug, chemical, and vaccine reactions (including drug hypersensitivity and Stevens–Johnson syndrome)", "Urticaria", "Viral exanthems"),
+          topic("Conditions", "Acne",
+            topic("Bacterial infections", "Abscess", "Cellulitis", "Folliculitis", "Impetigo"),
+            "Calciphylaxis",
+            topic("Cutaneous manifestations of systemic diseases", "Acne", "Angioedema", "Diabetic ulcers", "Hirsutism", "Psoriasis", "Raynaud phenomenon", "Spider naevi"),
+            topic("Cutaneous oncology", "Basal cell carcinoma", "Breast cancer skin changes", "Melanoma", "Premalignant skin lesions", "Squamous cell carcinoma"),
+            topic("Dermatitis", "Atopic (eczema)", "Contact", "Seborrheic", "Stasis"),
+            "Fungal infections of skin and nails", "Parasitic infections (including head lice and scabies)", "Psoriasis", "Rosacea",
+            topic("Skin ulcers", "Arterial", "Neuropathic", "Pyoderma gangrenosum", "Traumatic", "Venous"),
+            topic("Viral infections", "Herpes simplex virus", "Human papilloma virus", "Varicella zoster virus"), "Vitiligo")),
+        section("Less common or more complex presentations and conditions",
+          topic("Presentations", topic("Ulcers", "Genital", "Oral")),
+          topic("Conditions", "Alopecia areata", "Asteatotic eczema",
+            topic("Autoimmune bullous disease", "Bullous pemphigoid", "Pemphigus vulgaris"),
+            topic("Cutaneous manifestations of adverse effects of therapeutic interventions", "Anticoagulant-related skin necrosis", "Cholesterol emboli", "Drug hypersensitivity syndrome", "Lipoatrophy", "Toxic epidermal necrolysis"),
+            topic("Cutaneous manifestations of inherited disorders", "Ehlers–Danlos syndrome", "Neurofibromatosis", "Tuberous sclerosis"),
+            topic("Cutaneous manifestations of systemic disease", "Behçet disease", "Cryoglobulinemia", "Dermatomyositis", "Diabetes-related skin conditions", "Erythema multiforme", "Erythema nodosum", "Porphyria", "Syphilis", "Systemic scleroderma (diffuse and limited cutaneous, including CREST syndrome)", "Vasculitic rashes", "Vitamin deficiency"),
+            "Dermatological issues related to immunosuppression (including graft versus host disease and Kaposi sarcoma)")),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Pigmentary, inflammatory, and immune responses of the skin", "Principles of the innate and adaptive immune systems", "Structure and function of skin, hair, and nails, and age-related changes"),
+        section("Investigations and procedures",
+          topic("Investigations", topic("Biopsy of lesion or skin", "Culture", "Direct immunofluorescence", "Histology"), "Laboratory and imaging investigations for associated systemic disease", "Mole maps", "Nail clipping", "Skin autoantibodies", "Skin scraping", "Visual recognition of cancers", topic("Wound swab", "Bacterial", "Viral")),
+          topic("Procedures", "Cryoablation", "Curettage and cautery", "Excision and draining of abscesses", "Phototherapy", "Radiotherapy")),
+        section("Important specific issues",
+          "Patient education in the use of topical treatments, dressings, and preventive management", "Effect of acne on the mental health of adolescents and young adults", "Impact of cutaneous disease on morbidity and mortality", "Implications of immunosuppressive therapy: adverse effects, monitoring, and prevention", "Indications for skin-cancer screening in the general immunosuppressed population", "Counselling and informed consent for procedures (such as skin biopsy under local anaesthetic)", "Psychological and social impacts of skin disease", "Role of phototherapy, systemic immunosuppressants, and biologic agents")
+      ]},
+      { name:"Endocrinology", sections:[
+        section("Presentations and conditions",
+          topic("Conditions", topic("Acute metabolic derangements", "Adrenal insufficiency", "Diabetic ketoacidosis", "Electrolyte disorders", "Hyperglycaemic hyperosmolar state", "Hypertensive crisis", "Hypo- and hypercalcaemia", "Hypo- and hypernatraemia", "Hypoglycaemia", "Pituitary apoplexy", "Thyroid storm"),
+            topic("Diabetes mellitus and complications", "Type 1", "Type 2"), "Glucocorticoid therapy complications", "Obesity and metabolic syndrome", "Osteoporosis and osteopenia", "Polycystic ovary syndrome", topic("Thyroid disease", "Hypo- and hyperthyroidism", "Thyroid nodules"))),
+        section("Less common or more complex conditions",
+          topic("Adrenal gland disorders", "Adrenal carcinoma", "Adrenal incidentaloma", "Adrenal insufficiency", "Congenital adrenal hyperplasia"),
+          topic("Bone metabolism disorders", "Osteomalacia", "Paget disease", "Vitamin D deficiency"),
+          topic("Diabetes insipidus", "Cranial", "Nephrogenic"),
+          topic("Endocrine disorders in pregnancy", topic("Diabetes mellitus", "Gestational", "Pre-existing"), "Thyroid disease"),
+          "Gender dysphoria and management of transgender patients",
+          topic("Gonadal system", "Amenorrhea, primary and secondary", "Infertility", "Male hypogonadism", "Menopause"),
+          topic("Hypothalamic–pituitary axis disorders", "Acromegaly", "Cushing syndrome", "Hypophysitis", "Hypopituitarism", "Prolactin excess (prolactinoma and stalk effect)", "Thyrotropinoma (TSH-oma)"),
+          "Multiple endocrine neoplasia", "Neuroendocrine tumours", "Parathyroid disease", "Pituitary disease",
+          topic("Secondary hypertensive disorders", "Phaeochromocytoma", "Primary hyperaldosteronism"), "Thyroid disease (including thyroid malignancy)"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Anatomy and physiology of the endocrine system", "Autoimmunity and genetics as they relate to hormone disease", "Inborn errors of metabolism (IEMs)", "Management of glucocorticoid therapy, including pharmacology and physiology", "Metabolic cycles (such as the Krebs cycle)", "Nutrition in relation to diabetes mellitus, obesity, and osteoporosis", "Pharmacology of major drug classes used to treat diabetes, osteoporosis, and hormonal excess or deficiency", "Sexual differentiation, growth, development, puberty, reproduction, and ageing", "Secretion, transport, and feedback control of hormones", "Structure and function of adipose tissue, adrenals, bone, gonads, hypothalamus, parathyroids, pituitary, and thyroid", "Structure and function of hormones, hormone action, receptors, and second messengers"),
+        section("Investigations and clinical assessment tools",
+          topic("Investigations", topic("Autoimmune endocrine antibody testing", "Type 1 diabetes mellitus", "Thyroid disease"), topic("Carcinoid tumour markers", "Urine 5-hydroxyindoleacetic acid", "Chromogranin A"), topic("Diabetes-related tests", "Acid–base investigations", "Albumin-to-creatinine ratio", "C-peptide", "HbA1c"), topic("Bone and mineral metabolism tests (interpret with serum and urine calcium and phosphate)", "1:25 dihydroxy vitamin D", "25-hydroxyvitamin D (calcitriol)", "Bone turnover markers", "Parathyroid hormone", "Parathyroid hormone-related protein"), "DXA bone scan", topic("Endocrine dynamic function tests", "72-hour fast", "ACTH stimulation (short synacthen) test", "Dexamethasone suppression tests", "Insulin tolerance test", "Salt suppression tests", "Urinary free cortisol / salivary cortisol", "Water deprivation test"), "Fluid and electrolyte balance investigations", "Gastrointestinal hormone levels", topic("Endocrine-organ imaging for function", "Parathyroid sestamibi", "Technetium-labelled thyroid scan"), topic("Endocrine-organ imaging for structure", "CT", "MRI", "Ultrasound"), "Investigations for phaeochromocytoma", "Markers of endocrine neoplasia", "Pituitary function testing", "Sex hormone levels", "Thyroid hormone levels"),
+          topic("Clinical assessment tools: anthropometry", "Body mass index (BMI)", "Triceps skinfold", "Waist-to-hip ratio (WHR)"), "Growth charts"),
+        section("Important specific issues",
+          topic("Diabetes management", "Cultural, linguistic, and religious influences (traditional foods, attitudes to weight, fasting)", "Medication regimens suited to social support, coping skills, comorbidities, and life expectancy", "Epidemiology and management challenges in Māori and Aboriginal and Torres Strait Islander peoples", "Multidisciplinary roles (diabetes educator, dietician, podiatry, psychology, allied health)", "Practical and psychological aspects of glucose monitoring and insulin (needle phobia, sharps safety, hypoglycaemia, driving and occupational issues)", "Psychosocial issues during transition from paediatric care", "Regular complication screening", "Glycaemic and other metabolic targets"),
+          topic("Nutrition", "Obesity investigations, lifestyle counselling, and restrictive or malabsorptive surgery for severe obesity", "Physical and psychological public- and personal-health consequences of obesity", "Healthy nutrition and physical activity throughout life", "Refeeding chronically undernourished or starved patients"),
+          topic("Postoperative management after", "Adrenal surgery", "Pituitary surgery", "Thyroid surgery"))
+      ]},
+      { name:"Gastroenterology", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Abdominal pain", "Altered bowel habit", "Acute and chronic diarrhoea", "Gastrointestinal (GI) bleeding", "Indigestion", "Jaundice", "Pallor and fatigue"),
+          topic("Conditions", "Biliary obstruction", "Bowel cancer", "Coeliac disease", "Gallstones", "Gastro-oesophageal reflux disease", topic("Hepatitis", "Alcohol-induced", "Autoimmune", "Drug-induced", "Viral"), "Inflammatory bowel disease", "Iron deficiency", "Irritable bowel syndrome", topic("Liver disease", "Acute", "Alcoholic", "Chronic"), "Non-alcoholic steatohepatitis (NASH)", "Pancreatitis", "Peptic ulcer disease")),
+        section("Less common or more complex conditions",
+          "Barrett’s oesophagus", "GI malignancy", "GI manifestations of systemic and chronic disease (including amyloidosis, cystic fibrosis, diabetes, and neuroendocrine tumours)", topic("Less common liver-disease aetiologies", "Haemochromatosis", "Primary biliary cirrhosis (PBC)", "Primary sclerosing cholangitis (PSC)", "Wilson disease"), "Malabsorption", "Malnutrition", "Oesophageal motility disorders"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Alcohol metabolism", "Anatomy and physiology of the GI and hepatobiliary system", "Bilirubin metabolism", "Hormonal or enzymatic control of the alimentary tract, including acid and pancreatic secretion", "Laboratory markers of hepatic and pancreatic function and malabsorption", "Microbiota in health and disease", "Pharmacology of major drug classes for gastroenterological conditions", "Macro- and micronutrient absorption", "Nutrition and fluid balance"),
+        section("Investigations, procedures, and clinical assessment tools",
+          topic("Investigations", topic("Abdominal imaging", "CT", "MRI, including MRA and MRCP", "Ultrasound", "X-ray"), "Bowel cancer screening", "Haemochromatosis diagnostic tests", "Oesophageal investigations (24-hour pH monitoring, manometry, nuclear medicine transit study, barium swallow)", topic("Laboratory tests", "Coeliac serology", "Culture and toxin testing", "Faecal microscopy", "Appropriate use of genetic testing", "Helicobacter pylori testing", "Liver function test (LFT)", "Liver screen", "Malabsorption tests", "Viral serology"), "Liver biopsy", "Non-invasive liver fibrosis assessment (such as transient elastography)"),
+          topic("Procedures", "Endoscopic retrograde cholangiopancreatography (ERCP)", "Upper and lower endoscopy"), topic("Clinical assessment tool", "Rectal examination")),
+        section("Important specific issues",
+          "Excessive alcohol consumption", "Hepatitis B and C management in the context of newer therapies", "Indications and pre-treatment screening for immunosuppressants and biologics in inflammatory bowel disease", "Indications for and complications of bariatric surgery", "Indications for liver transplantation", "Management of chronic liver disease complications (ascites, coagulopathy, encephalopathy)", "Overuse of long-term proton pump inhibitors")
+      ]},
+      { name:"General Medicine", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Constipation", topic("Undifferentiated presentations", "Abdominal pain", "Acute red eye", "Anaemia", "Chest pain", "Confusion", "Delirium", "Diarrhoea", "Fatigue", "Fever and sepsis", "Pain and swelling", "Reduced level of consciousness", "Seizure", "Shortness of breath", "Syncope or pre-syncope", "Visual disturbance", "Vomiting", "Weakness", "Weight loss")),
+          topic("Conditions", topic("Autonomic dysfunction", "Diabetes", "Erectile dysfunction", "Gastroparesis", "Neurogenic bladder", "Parkinson disease", "Postural hypotension"), "Cellulitis",
+            topic("Family dysfunction", topic("Abuse", "Elder", "Financial", "Physical", "Psychological or emotional", "Sexual"), "Neglect"), "Acute and chronic hypertension",
+            topic("Hypotension or shock", "Anaphylactic", "Cardiogenic", "Hypovolaemic", "Neurogenic", "Septic"),
+            topic("Metabolic emergencies", "Acidosis", "Alkalosis", "Hypo- and hyperglycaemia", "Hypo- and hyperkalaemia", "Hyponatraemia"), "Obesity",
+            topic("Ophthalmology", topic("Infections", "Blepharitis", "Conjunctivitis", "Periorbital cellulitis"), topic("Ophthalmological manifestations of chronic/systemic disease", "Corticosteroid use", "Diabetes mellitus", "Hypertension", "Inflammatory bowel disease", "Rheumatoid arthritis", "Seronegative spondyloarthropathies", "Systemic lupus erythematosus")),
+            "Peripheral vascular disease",
+            topic("Psychiatry", "Anxiety disorders", "Mood disorders", "Overdose or toxic effects of illicit drug use", "Psychotic disorders", "Self-harm and suicidal behaviour", "Substance use disorders (including overdose and withdrawal)"),
+            "Significant behavioural issues (aggressive, challenging, non-compliant, or violent behaviours)", "Urinary tract infection, urosepsis, or pyelonephritis", "Venous thromboembolism")),
+        section("Less common or more complex conditions",
+          topic("Psychiatry", "Eating disorders", "Gender dysphoria", topic("Personality disorders", "Anxious or fearful", "Dramatic, emotional, or erratic", "Odd or eccentric"), "Somatoform disorder", "Trauma- and stressor-related disorders")),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          topic("Basic statistical tests", "Inter-quartile range", "Mean", "Median", "Normal distribution", "Parametric versus non-parametric tests", "Standard deviation", "Standard error of the mean", "Summary measures"),
+          topic("Diagnostic and screening tests", "Likelihood ratios", "Negative and positive predictive value", "Sensitivity", "Specificity"),
+          topic("Epidemiology measures describing disease effects in populations", "Attack rate", "Case fatality", "Crude versus specific rates", "Direct and indirect standardisation of incidence and mortality", "Incidence", "Population attributable risk", "Prevalence"),
+          topic("Measures of effect", "Absolute and relative risk", "Absolute and relative risk reduction", "Confidence intervals", "Hazard ratio", "Number needed to harm", "Number needed to treat", "Odds ratio", "p-values", "Type 1 and type 2 errors"),
+          topic("Basic statistical concepts", "Bias", "Confounding", "Precision", "Validity"),
+          topic("Clinical-trial design", "Blinding versus concealment", "Clinical relevance", "Crossover and factorial design", "Power and sample-size calculation", "Randomisation", "Statistical significance", "Trial endpoints and composite endpoints"),
+          topic("Epidemiological study designs: strengths and weaknesses", "Case control", "Prospective and retrospective cohort", "Cross-sectional", "Ecological", "Randomised controlled trial", "Systematic review and meta-analysis")),
+        section("Clinical assessment tools", topic("Family violence and trauma", "Domestic-violence screening tools"), topic("Psychiatry", "Mental status examination", "Tests of cognitive function")),
+        section("Important specific issues",
+          topic("Clinical problem solving", "Effects of cognitive biases on decisions", "Formulating differential diagnoses", "Intuition and pattern recognition"),
+          topic("Chronic and complex care", "Access and cost of care", "Care coordination", "Health-system resources and insurance status", "Effects of physical, cognitive, and intellectual disability on chronic-care management", "Multiple or complex comorbidities", "Primary, emergency, and after-hours care"),
+          "Collaborative goal setting and decision making within multidisciplinary teams; respect for all team members’ professional skills",
+          topic("Determinants of health", "Environmental factors", "Individual characteristics and behaviours", "Prevalent conditions by age group, hospital admission, and mortality", "Socioeconomic impacts"),
+          "Holistic care",
+          topic("Psychological and social factors", "Effects of physical health on psychological conditions", "Effects of psychological/social factors on physical health and health behaviours, including chronic illness management", "Social-service community support"),
+          topic("Patient-centred care", "Effects of background on health and health behaviours", "Māori and Aboriginal and Torres Strait Islander patients", "Adolescents and young adults", "Culturally and linguistically diverse backgrounds", "Disability (cognitive, intellectual, physical)", "Socioeconomic diversity", "Mental-health issues", "Vulnerable patients", "Principles of patient-centred care"),
+          topic("Obesity across the life course", "Prevalence, impact, and prevention", "Weight bias and reducing health-professional bias", "Guidelines and adult management options", "Health impacts", "Education, support, health promotion, and advocacy", "Sociocultural influences on incidence, outcomes, and management"),
+          topic("Psychiatry", "Basic suicide-risk assessment and limitations", "Drug and alcohol services", "Mental Health Act indications", "Medical complications of mental illness", "Mental-health manifestations of systemic disease", "Liaison protocols with psychiatric services", "Signs of drug use/abuse and effects on presentations"),
+          "Services for patients experiencing family violence and trauma",
+          topic("Transitions in care", "Between practitioners", "Between acute, community, inpatient, metropolitan, outpatient, rural/remote, subacute, and rehabilitation settings", "Paediatric/adolescent to adult care (congenital cardiac, developmental, endocrine, inflammatory bowel, psychological, respiratory, and rheumatological conditions)", "Across the lifespan, including adult to geriatric services"),
+          "Use of risk registers and identification of complications requiring health-system remediation")
+      ]},
+      { name:"Genetic and Metabolic Medicine", sections:[
+        section("Presentations and conditions",
+          topic("Conditions", "Autosomal dominant polycystic kidney disease", "Cystic fibrosis", "Down syndrome",
+            topic("Familial cancer syndromes", "BRCA1 and 2", "Hereditary non-polyposis colorectal cancer", "Familial adenomatous polyposis", "Multiple endocrine neoplasia"),
+            "Haemochromatosis", topic("Inherited cardiac diseases", "Brugada syndrome", "Hypertrophic cardiomyopathy", "Long QT syndrome"), "Inherited dementia syndromes (including Huntington disease)", "Klinefelter syndrome", "Marfan syndrome",
+            topic("Muscular dystrophies", "Becker muscular dystrophy", "Duchenne muscular dystrophy", "Myotonic dystrophy"), "Neurofibromatosis type 1 (NF1)", "Noonan syndrome (NS)", "Turner syndrome")),
+        section("Less common or more complex conditions",
+          "Fabry disease", topic("Genetic neurocutaneous syndromes", "Sturge–Weber syndrome", "Tuberous sclerosis"), "Hereditary motor and sensory neuropathy", topic("Inherited neurological disorders", "Hereditary spastic paresis", "Spinocerebellar ataxia"), topic("Metabolic rhabdomyolysis", "CPT2 deficiency", "McArdle disease"), "Urea-cycle disorders (including ornithine transcarbamylase (OTC) deficiency)"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Pharmacogenetics and individualised medicine", "Definitions of polymorphism and mutation", "Genetic testing techniques (PCR, Sanger sequencing, chromosomal microarray, exome and genome sequencing)",
+          topic("Inheritance", "Imprinting", "Mendelian", "Mitochondrial", "Multifactorial", "Parental disomy", "Polygenic", "Sex-linked", "Trinucleotide repeat sequences"),
+          "Principles of major cancer genetics", "Defining pathogenicity of mutations", "Structure and function of human cells, genes, DNA, RNA, and proteins"),
+        section("Investigations",
+          "Chromosome microarray (CMA)", topic("Common genetic-test results (explain results only)", "Attenuated phenotype", "Cystic fibrosis mutation testing", "Reduced penetrance", "Variants of uncertain significance (VOUS)"), "Conventional karyotype", "Single-gene testing (including cystic fibrosis, myotonic dystrophy, and spinocerebellar ataxia)"),
+        section("Important specific issues",
+          "Constructing and interpreting genograms, especially to determine inheritance", topic("Referral to clinical genetics services", "Carrier testing", "Diagnosis of genetic syndromes", "Management of metabolic disorders", "Preimplantation genetic diagnosis", "Prenatal testing"),
+          topic("Legal and ethical issues in genetic testing", "Testing minors for adult-onset conditions", "Ethics consultation", "Familial implications (autosomal recessive, autosomal dominant, and X-linked inheritance)", "Written consent", "Predictive-testing processes"),
+          topic("Counselling families about VOUS and incidental findings", "Absence of prognostic information", "Need for family studies", "Possibility of functional studies"))
+      ]},
+      { name:"Geriatric Medicine", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Constipation", "Deconditioning after illness", "Dementia, behavioural and psychological symptoms", "Falls", "Fractures", "Functional decline", "Gait abnormalities or disorders", "Faecal and urinary incontinence", "Psychiatric presentations (anxiety, depression, mania, psychosis)"),
+          topic("Conditions", topic("Arthritis", "Acute monoarthritis", "Crystal-associated arthritis (gout and pseudogout)", "Generalised and regional osteoarthritis", "Polymyalgia rheumatica", "Septic arthritis"), topic("Cardiac conditions", "Atrial fibrillation", "Heart failure", "Ischaemic heart disease"), "Delirium",
+            topic("Dementia syndromes", "Alzheimer disease", "Dementia with Lewy bodies", "Frontotemporal dementia", "Vascular dementia"),
+            "Elder abuse or family violence", "Herpes zoster", "Malnutrition and weight loss", "Oncological conditions", "Orthostatic hypotension", "Osteoporosis", topic("Respiratory conditions", "COPD", "Pneumonia or aspiration pneumonia"), topic("Ulcers", "Arterial", "Neuropathic", "Pressure sores", "Shingles", "Traumatic", "Venous"), "Urinary tract infections", "Stroke")),
+        section("Less common or more complex presentations and conditions",
+          "Frailty", topic("Substance use disorders", "Overdose", "Withdrawal")),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Biology of ageing", "Age-related changes in major organ systems", topic("Appraising evidence for older people", "Adverse-event reporting", "Generalisability", "Levels of evidence", "Number needed to harm", "Number needed to treat", "Sub-group analyses"), "Pathophysiology of dementia", "Pharmacological changes in ageing"),
+        section("Investigations and clinical assessment tools",
+          topic("Investigations", topic("Basic imaging", "CT or MRI brain imaging", "DXA bone-scan reports"), "Cerebrospinal fluid (CSF), particularly in delirium or acute confusional state", "Laboratory tests (including renal-function assessment in older patients)"),
+          "Capacity to give informed consent", "Depression screening in older patients", "Attention tests in delirium", "Cognitive-function tests, including delirium"),
+        section("Important specific issues",
+          topic("Clinical issues", "Residential-care appropriateness or need", "Discharge planning", "UTI versus asymptomatic bacteriuria", "Functional decline, frailty, multimorbidity, and management implications", "Judicious investigations/treatments and recognising when further care may be harmful or futile", "Non-specific disease presentations", "Non-surgical fracture management in osteoporosis", "Pain management, especially with renal impairment", "Perioperative assessment and care", "Polypharmacy and adverse drug reactions", "Preventing and managing acute-illness and immobilisation complications", "Individual treatment and rehabilitation goals"),
+          topic("Ethical and legal issues", "Advocacy", "Beneficence versus non-maleficence", "Advance-care directives", "Competency and decision-making capacity", "Duty of care", "End-of-life decisions", "Guardianship, power of attorney, and proxy decision makers", "Medical futility", "Resuscitation"),
+          topic("Patient-centred and multidisciplinary care", "Assessment when English is a second language", "Collaboration with GPs, allied health, and other specialists", "Include patients, families, and carers in care and rehabilitation decisions", "Disability/ageing, rights, and participation in society", "Psychosocial influences on health and rehabilitation", "Multidisciplinary team roles", "Community support services for older people and carers"))
+      ]},
+      { name:"Haematology", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Chemotherapy side effects (mucositis, nausea, pain, vomiting)"),
+          topic("Conditions", "Bony lytic lesions", "Blood-transfusion complications", "Immunosuppression complications",
+            topic("Coagulation and thrombosis disorders", "Disseminated intravascular coagulation", "Thrombophilia", "Anticoagulants and antiplatelet agents", "Antifibrinolytic agents", "Venous thromboembolism (DVT, PE, and complications)"),
+            "Graft versus host disease", topic("Haematological emergencies", "Febrile neutropenia", "Hypercalcaemia of malignancy", "Spinal cord compression", "Tumour lysis syndrome"),
+            topic("Haematological malignancies", "Hodgkin lymphoma", "Acute and chronic leukaemia", "Myelodysplasia", "Myeloproliferative disease", "Non-Hodgkin lymphoma", "Plasma cell dyscrasias and multiple myeloma"),
+            topic("Increased cell counts", "Leucocytosis", "Polycythaemia", "Thrombocytosis"), topic("Reduced cell counts", "Anaemia", "Neutropenia", "Thrombocytopenia"))),
+        section("Less common or more complex conditions",
+          "Amyloidosis", "Aplastic anaemia or bone-marrow failure", "Bleeding disorders (haemophilia, von Willebrand disease)",
+          "Therapeutic-intervention complications (catheter-related infections and thromboses, anticoagulant-related skin necrosis)", "Cutaneous manifestations of haematological disease (including cutaneous lymphoma)", "Haemolytic disorders"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Haemoglobin structure and function", "Haemoglobinopathies (thalassaemia and sickle-cell disease)", "Iron, B12, and folate metabolism", "Principles of transfusion and bone-marrow transplantation", "Coagulation process", "Structure and function of blood-forming tissues, reticulo-endothelial system, and blood components; haematopoiesis"),
+        section("Investigations",
+          topic("Basic coagulation tests", "aPTT", "D-dimer", "Fibrinogen", "INR", "PT"), "Blood-group tests", "Bone-marrow aspirate and trephine", "CT for lymphadenopathy or hepatosplenomegaly",
+          topic("Cytogenetic and molecular studies", "BCR-ABL t(9;22)", "JAK2 V617F", "PML-RARA / t(15;17)", "AML, CLL, lymphoma, and myeloma molecular risk criteria"),
+          "Full blood count and blood film", "Iron studies", "Lymph-node biopsy", "Peripheral blood and marrow immunophenotyping (flow-cytometry indications and basic cancer immunophenotypes)", "PET scans (indications only)", "Serum B12 and folate", "Serum or urine electrophoresis, immunofixation, and free light chains", "Skeletal survey and other myeloma imaging (indications only)",
+          topic("Tests for patients taking DOACs", "Anti-Xa assays", "Dilute thrombin time"),
+          topic("Haemolysis tests", "Bilirubin", "Direct antiglobulin test", "Haptoglobin", "LDH", "Reticulocyte count"), "Thrombophilia screens"),
+        section("Important specific issues",
+          "Appropriate use of blood products", "Impact of a new cancer diagnosis and holistic management plans",
+          topic("Haematological disease in adolescents", "Comorbidities", "Emotional, intellectual, physical, psychological, and social factors", "Legal and ethical principles", "Sexual and reproductive health, especially during chemotherapy", "Risk behaviours", "Transition from paediatric services"),
+          "Multidisciplinary management, discharge, outpatient care, assisted living, and end-of-life care", "Palliative options and psychosocial-service consultation for terminal disease", "Cultural and religious backgrounds", "Social factors (cultural, geographic, religious, socioeconomic)", "Alternative or complementary therapies")
+      ]},
+      { name:"Immunology and Allergy", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Allergic presentations (such as urticaria)"),
+          topic("Conditions", topic("Allergic disorders", "Allergic rhinitis", "Anaphylaxis", "Atopic dermatitis (eczema)", "Conjunctivitis", "Adverse drug reactions", "Eosinophilic oesophagitis (EoE)", "Food allergy", "Sinusitis"), "Angioedema", "Cryoglobulinaemia",
+            topic("Drug allergies and mechanisms", topic("Allergic reactions", "DRESS", "Stevens–Johnson syndrome", "Toxic epidermal necrolysis (mild to severe)"), topic("Mechanisms", "IgG", "T-cell mediated")),
+            topic("Immunodeficiency syndromes", topic("Acquired", "HIV", "Immunosuppressive drugs", "Post-transplantation"), "Agammaglobulinaemia and hypogammaglobulinaemia", "Combined B- and T-cell immunodeficiencies", "Primary cellular-immunity defects"))),
+        section("Less common or more complex conditions",
+          "Complement deficiencies", topic("Neutrophil abnormalities", "Chronic granulomatous disease", "Leucocyte adhesion deficiency", "Neutropenia")),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Actions of immunosuppressive agents", "Autoimmunity", "Common allergic responses", "Healing and repair", "Adaptive and innate immune responses", "Immunisation", topic("Inflammation: signs and reasons", "Acute", "Chronic"), "Pharmacology of major drugs for immunologic and allergic disease", topic("Reticuloendothelial-system structure and function", "Lymph nodes", "Other lymphoid tissue", "Spleen"), "Transplant biology, including HLA"),
+        section("Investigations",
+          topic("Laboratory investigations", "Inflammatory-myositis antibodies", "ANCA", "ANA",
+            topic("Autoimmune neurological antibodies", "AChR", "Aquaporin-4", "Gangliosides", "Glutamate receptors", "MAG", "NMDA", "VGKC"),
+            "Autoimmune blistering skin/mucosal disease (BP180/320, Desmoglein 1 and 3)",
+            topic("Autoimmune liver disease", "AMA", "F-actin", "Anti-LKM-1", "Smooth muscle", "Sp100"),
+            "Complement profiles", "CCP antibodies", "dsDNA antibodies", "ENA antibodies", "FBC", "HIV serology and viral load", "Immunoglobulins", "Inflammatory markers",
+            topic("Myasthenia gravis and related syndromes", "AChR antibody", "Anti-MuSK", "Sox1", "VGCC antibodies"),
+            "Protein electrophoresis", "Rheumatoid factor", "Specific IgE (including recombinant allergens)"),
+          "Skin-prick testing", "Specialised imaging, including arteriography", "Tissue biopsies, including immunofluorescence"),
+        section("Important specific issues", "Immunisation principles for immunocompromised patients")
+      ]},
+      { name:"Infectious Diseases", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Diarrhoea", "Dysuria", "Fever without a focus"),
+          topic("Conditions", "Bacteraemia", topic("Common skin infections", "Cellulitis and other streptococcal/staphylococcal skin manifestations", "Fungal infections", "Parasitic infections (head lice, scabies)"), "Epstein–Barr virus (EBV)", "Febrile neutropenia", "Infective endocarditis", "Line and prosthetic infections", "Lower respiratory infections (including pneumonia)", "Meningitis and encephalitis", "Ophthalmological infections (blepharitis, conjunctivitis, orbital or periorbital cellulitis)", "Septic arthritis", "Septicaemia and septic shock", "Upper respiratory infections (otitis media, tonsillitis)", "Urinary tract infections")),
+        section("Less common or more complex presentations and conditions",
+          topic("Presentations", "Fever in the returning traveller", "Acute testicular pain and swelling in males", "Presentation following recent sexual assault", "Vaginal discharge"),
+          topic("Conditions", "Abscesses", topic("Emerging or less common infections", "CMV", "Toxoplasmosis"), topic("Genitourinary conditions", "Anogenital ulcers", "Epididymo-orchitis", "HPV-associated conditions, including anogenital warts", "Pelvic inflammatory disease", "STIs", "Candidiasis", "Vaginosis"), "Hepatitis viruses", "HIV", "Infections in immunocompromised hosts (including diabetes, HIV, and immunosuppressive therapies)", "Infections in returning travellers (dengue, malaria, parasites)", "Necrotising fasciitis", "Osteomyelitis")),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Antimicrobial resistance; management and prevention strategies, including stewardship", "Biology of common and important pathogens", "High-risk groups for infectious-disease categories", "Host response to infection", "Transmission routes/sites, incubation, symptoms, complications, and occupational hazards (including STIs)", "Occupational-exposure infections", "HIV pathophysiology, antiretroviral groups, and common adverse effects", "Pharmacology of major antibacterial, antifungal, and antiviral classes", "Infection control, including hand hygiene", "Innate and adaptive immunity", "Passive and active immunisation", "Laboratory testing principles", "Immunisation to prevent infections, including STIs"),
+        section("Investigations, procedures, and clinical assessment tools",
+          topic("Imaging", "CXR", "CT head", "CT abdomen and pelvis", "MRI", "Nuclear scans", "Ultrasound (including echocardiography for endocarditis)", "Bone and joint X-ray"), "Faecal parasite detection", "Common STI tests (chlamydia, gonorrhoea, herpes, HIV, syphilis, trichomoniasis; culture, NAAT, serology)", topic("Laboratory tests", "FBC", "Inflammatory markers", "Microbiology", "Serology", "Virology"), "Lumbar puncture", "Malaria detection", "Culture of blood, BAL, CSF, joint aspirate, peritoneal fluid, pus, sputum, and urine", "Mycobacterium tuberculosis detection", "Respiratory and gastrointestinal PCR", "Serology for CMV, EBV, viral hepatitis, HIV, and syphilis", "Skin biopsy", topic("Viral-load assessment", "CMV", "Hepatitis viruses", "HIV"), "Vaccine administration (consent and delivery)"),
+        section("Important specific issues",
+          "Antibiotic use with a history of allergy, including anaphylaxis", "Emergency-contraception assessment and provision", "Assessing infection routes, transmission, and secondary infection sites", "STI contact tracing and partner notification", "Cultural beliefs and effects on contact tracing", "Global distribution and health impact, including neglected tropical diseases", "Infection control: hand hygiene, aseptic technique, PPE donning/doffing", "STI management in pregnancy", "Multidisciplinary care for complicated or chronic infections", "Isolation planning", "Emergency post-exposure prophylaxis", "Immunisation of immunocompromised hosts", "Investigating infection and monitoring treatment in immunocompromised patients", "Investigating and treating prosthetic-joint, artificial-valve, pacemaker, and central-line infections", "Public-health notification requirements and local guidelines", "Needlestick and non-occupational exposure risks, local guidance, prophylaxis, and follow-up", "Syphilis presentations that mimic other diseases")
+      ]},
+      { name:"Medical Obstetrics", sections:[
+        section("Presentations and conditions",
+          topic("Conditions", "Asthma", "Diabetes mellitus", "Epilepsy", "Gestational diabetes", "Gestational hypertension", "Hyperemesis gravidarum", "Infections (CMV, Zika, HIV, hepatitis B and C, skin and lower respiratory infections)", "Irritable bowel disease", "Maternal obesity", "Pre-eclampsia and eclampsia", "Thyroid disorders in pregnancy", "Urinary tract infection", "Venous thromboembolism (including pulmonary embolism)")),
+        section("Less common or more complex conditions",
+          "Amniotic fluid embolism", "Cardiac complications of pregnancy (including peripartum cardiomyopathy)", "Gestational liver disease", "Psychiatric complications (postpartum depression and psychosis)", "Recurrent miscarriages"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Appropriate prescribing in pregnancy and lactation", "Factors in high-risk pregnancy", "Physiological changes of normal pregnancy", "Effects of pregnancy on pre-existing medical conditions"),
+        section("Investigations", "Pre-eclampsia and eclampsia investigations", "Liver function test", "Oral glucose tolerance and polycose tests", "Thyroid function tests", "Urine dipstick", "Urine protein:creatinine ratio"),
+        section("Important specific issues",
+          "Counselling on healthy behaviour before and during pregnancy", "Optimising pre-existing medical conditions before conception", "Risks of investigations, particularly imaging, during pregnancy", "Risk factors for pregnancy-associated diabetes, hypertension, and thromboembolism")
+      ]},
+      { name:"Medical Oncology", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Cancer-related pain", "Dyspnoea", "Fluid and electrolyte disturbances", topic("Systemic cancer-therapy side effects", "Diarrhoea", "Mucositis", "Nausea", "Vomiting")),
+          topic("Conditions", topic("Cancer", "Breast", "Colorectal", "Lung", "Pancreatic", "Prostate", topic("Skin", "Basal cell carcinoma", "Premalignant skin lesions", "Squamous cell carcinoma")),
+            topic("Metastatic manifestations", "Cardiac tamponade, malignant pleural effusion, and ascites", "Cerebral metastases", "Hypercalcaemia of malignancy", "Spinal cord compression", "SVC obstruction"),
+            "Neutropenic sepsis", topic("Systemic cancer-therapy side effects", "Alopecia", "Bone-marrow suppression", "Cardiomyopathy", "Drug-induced interstitial lung disease", "Peripheral neuropathy"), "Thromboembolism", "Tumour lysis syndrome (TLS)")),
+        section("Less common or more complex conditions",
+          topic("Cancer", "Carcinoma of unknown primary", "Laryngeal", "Melanoma", "Mesothelioma", "Mouth", "Pharyngeal"), "Cerebral neoplasms", "Endocrine syndromes associated with malignancy", "Hormone-secreting tumours",
+          topic("Malignancies", topic("Genitourinary", "Bladder", "Testicular"), topic("Gynaecological", "Cervical", "Ovarian", "Uterine"), topic("Liver", "Primary", "Secondary")), "Paraneoplastic syndromes"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Pharmacological principles and complications of chemotherapy, endocrine therapy, immunotherapy, targeted therapy, and radiotherapy", "Clinical-trial concept", "Bone-marrow transplant indications and complications", topic("Processes", "Cell growth and ageing, injury, and apoptosis", "Immune evasion and surveillance", "Metastatic spread", "Molecular and cellular oncogenesis"), "Purpose and principles of cancer staging", "Rationale, accuracy, benefits, and harms of screening tests"),
+        section("Investigations, procedures, and clinical assessment tools",
+          topic("Investigations", "Body-fluid analysis, including cytology", "Chest X-ray", "CT head, chest, abdomen, and pelvis", "Endobronchial ultrasound", "Faecal occult blood testing", "Fine-needle aspiration and excisional biopsy", "Genetic testing (including BRCA)", "Histopathology", "Liver-function tests", "Mammography or breast ultrasound", "MRI and PET", "Nuclear bone scan", "Pap smear", "Pre-chemotherapy screening", "Tumour markers"),
+          topic("Procedures", "Bronchoscopy", "Endoscopy"), topic("Clinical assessment", "ECOG and Karnofsky performance status")),
+        section("Important specific issues", "End-of-life decision making", "Immune toxicity", "Oncology across age groups (including elderly and adolescent patients)", "Palliative care")
+      ]},
+      { name:"Nephrology", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Acute oligo-anuria", "Fever in renal-transplant recipients", "Oedema"),
+          topic("Conditions", "Acid–base imbalance", topic("Acute and chronic glomerulonephritis", "Nephritic syndromes", "Rapidly progressive glomerulonephritis"), "Acute kidney injury, including acute tubular necrosis", "Chronic kidney disease (CKD)", "Diabetic nephropathy", "Drug-related nephrotoxicity", topic("Electrolyte abnormalities", "Hypo- and hypercalcaemia", "Hypo- and hyperkalaemia", "Hypo- and hypernatraemia"), topic("End-stage renal failure", "Delaying CKD progression", "Initiating chronic dialysis", "Haemodialysis and peritoneal dialysis"), "Hypertension", "Nephrotic syndrome", "Urosepsis and pyelonephritis")),
+        section("Less common or more complex conditions",
+          topic("Chronic renal failure", "Anaemia", "Dialysis complications", "Mineral and bone disorder"), topic("Inherited and genetic renal disease", "Alport syndrome", "Polycystic kidney disease"), "Renal artery stenosis", "Renal calculus disease and obstructive uropathy", "Renal hypertension", "Renal manifestations of systemic and chronic disease", "Tubulo-interstitial kidney disorders"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Acid–base regulation and its link to respiratory system", "Renal-function measurement and eGFR estimation using creatinine clearance", "Normal urine composition", "Pharmacology of major kidney-disease drugs", "Prescribing in kidney disease", topic("Renal replacement therapies", "Haemodialysis and peritoneal dialysis", "Transplantation"), "Fluid and electrolyte regulation", topic("Hormonal regulation", "Aldosterone and endocrine link", "ADH", "Renin-angiotensin system"), "Renal disease and anaemia", "Structure and function of renal system and prostate"),
+        section("Investigations",
+          topic("Imaging", "Functional renal scans", "Renal angiogram", "Renal tract ultrasound", "Urograms"), topic("Laboratory tests", "ABGs", "Electrolytes", "FBC", "Haematuria", "Proteinuria", "Renal function", "Urinalysis"), "Renal biopsy"),
+        section("Important specific issues",
+          "Indications for acute and chronic dialysis", "Vascular-access referral where appropriate",
+          topic("Renal transplantation", "Immunosuppression and drug interactions", "Anticipating dialysis/transplant need in progressive CKD", "Assessment and risk understanding for potential donors", "Short- and long-term complications (including BK virus nephropathy, diarrhoea, neutropenia)"),
+          "Palliative management of CKD")
+      ]},
+      { name:"Neurology", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Gait and balance disturbances", "Headache and facial pain", "Hearing loss", "Memory disturbances", "Neuropathic pain", "Numbness or altered sensation", topic("Seizures", "Absence", "Afebrile", "Febrile", "Focal", "Generalised tonic–clonic", "Myoclonic", "Non-convulsive status epilepticus", "Status epilepticus"), "Syncope", "Visual disturbance or abnormal eye movement", "Weakness"),
+          topic("Conditions", "Bell’s palsy and other cranial nerve lesions (including trigeminal neuralgia)", "Cerebellar disorders", "Cerebral neoplasia", "Dementia syndromes", "Epilepsy", "Gait disorders", "Guillain-Barré syndrome and CIDP", "Meningitis and encephalitis", "Migraine and common headache disorders", "Common mononeuropathies", "Multiple sclerosis", "Neurological manifestations of systemic/chronic disease (including paraneoplastic disorders)", topic("Ophthalmological conditions", "Horner syndrome", "Nystagmus", "Optic neuritis", "Papilloedema"), topic("Parkinson disease and related disorders", "Corticobasal degeneration", "Multiple systems atrophy", "Progressive supranuclear palsy"), topic("Peripheral neuropathy", "Acquired", "Hereditary"), "Spinal cord and nerve-root compression", "Haemorrhagic and ischaemic stroke and TIA", "Tremor", "Vertigo")),
+        section("Less common or more complex conditions",
+          "Cerebral venous sinus thrombosis", "Genetic neurological disorders (Huntington disease, myotonic dystrophy)", "Idiopathic intracranial hypertension", "Limbic encephalitis", "Motor neurone disease", "Myasthenia gravis", "Acquired and genetic myopathy", "Normal-pressure hydrocephalus", "Psychogenic neurological disorders", "Unusual stroke syndrome"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Neurotransmitters and neurotransmission", "Concept of brain death", "Electrical activity of brain and nerve conduction", "Visual-system embryology, anatomy, and neuroanatomy", "Indications and application of thrombolysis", "Brain metabolism", "Nervous-system neuroanatomy and function of brain areas", "Pharmacology of major neurological drugs", "Physiology of vision and hearing", "Sleep–wake regulation"),
+        section("Investigations and clinical assessment tools",
+          "Audiometry", "CT/MRI brain imaging, including CT angiography and perfusion", "Lumbar puncture and CSF analysis", topic("Neurophysiology", "EEG", "EMG", "Nerve conduction studies"), "Cognitive/brain-function assessment", "Extraocular movements", "Fundoscopy", "Vision testing (visual acuity and colour vision)"),
+        section("Important specific issues", "Driving restrictions after neurological illness, as set by statutory body", "Safety implications of neurological disorders (including epilepsy and scuba diving)")
+      ]},
+      { name:"Palliative Medicine", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Constipation", "Dyspnoea", "Nausea", "Pain", "Tracheobronchial secretions", "Vomiting"),
+          topic("Conditions", "End-of-life phase", "Terminal delirium", "Terminal restlessness")),
+        section("Less common or more complex presentations and conditions",
+          "Seizures", "Malignant bowel obstruction", "Depression in patients nearing end of life"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Blood-chemistry changes during dying", topic("Opioid conversion calculations", "Fentanyl", "Morphine", "Oxycodone"), topic("Corticosteroid indications", "Bowel obstruction", "Cerebral oedema from metastatic disease", "Hypercalcaemia and bone pain", "Wellbeing and appetite stimulation"), "Opioid dose conversions between parenteral, oral, and transdermal routes", topic("Pain pathophysiology", "Neuropathic", "Nociceptive", "Non-nociceptive"), "Pharmacology of analgesics and agents for major symptom complexes", "Opioid toxicity and opioid-induced hyperalgesia signs/symptoms"),
+        section("Procedures and clinical assessment tools",
+          "Subcutaneous infusion pump: when and how to prescribe", "Pain/distress assessment in unconscious or reduced-consciousness patients (including Abbey Pain Scale)"),
+        section("Important specific issues",
+          "Assessing psychological, cultural, and spiritual needs of patients, families, and carers", "Compassion for people who can no longer be cured", "Cultural/religious practices around death, dying, and care of the deceased (including Māori, Aboriginal and Torres Strait Islander, Muslim, Buddhist, and Hindu peoples)",
+          topic("Ethics in care of dying patients", "Advance-care directives", "Advocacy", "Beneficence versus non-maleficence", "Organ donation"),
+          "Meaning and importance of resuscitation orders", "Recognising disease trajectories and anticipating end of life", "Respect for dignity and the wishes of patients, families, and carers", topic("Medicolegal end-of-life care", "Consent", "Futility", "Proxy decision makers"), "Withdrawing life-prolonging treatments (artificial nutrition/hydration, antibiotics, supplemental oxygen)")
+      ]},
+      { name:"Pharmacology, Toxicology and Addiction Medicine", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Coma", "Agitated or hypoactive delirium", "Seizures", topic("Adverse drug-interaction presentations", "Acid–base and electrolyte disorders", "Anaphylaxis", "Arrhythmias", "Constipation", "Cutaneous reactions", "Diarrhoea", "GI bleeding", "Hypo- and hyperglycaemia", "Hypotension", "Mental-state changes", "Movement disorders", "Nausea", "Renal impairment", "Rhabdomyolysis", "Vomiting")),
+          topic("Conditions", topic("Acute/chronic effects and overdose from", "Alcohol", "Amphetamines", "Benzodiazepines and Z-drugs", "Cannabis", "Cocaine", "Ecstasy", "Opioids"),
+            topic("Adverse reactions from", "Antiarrhythmics", "Antibiotics", "Anticonvulsants", "Anticoagulants", "Antidepressants", "Chemotherapy", "NSAIDs"),
+            topic("Poisoning", "Antidepressants", "Antidiabetic medicines", "Antihypertensives", "Antipsychotics", "Digoxin", "Paracetamol", "Sedatives"),
+            topic("Substance-use disorder, relapse prevention, and acute withdrawal", "Alcohol", "Benzodiazepines and Z-drugs", "Nicotine", "Opioids"),
+            topic("Toxidromes", "Anticholinergic", "Cholinergic", "Hallucinogenic", "Opioid", "Sedative-hypnotic", "Serotonin syndrome", "Sympathomimetic", "Withdrawal"))),
+        section("Less common or more complex presentations and conditions",
+          "Unusual/idiosyncratic (type B) adverse drug reactions (including Stevens–Johnson syndrome)",
+          topic("Poisonings", "Carbon monoxide", "Insect stings", "Pesticides", "Salicylates", "Snake bites", "Spider bites"),
+          topic("Life-threatening adverse drug reactions", "Tachy-/bradyarrhythmias or conduction block", "Cardiac failure", "Neutropaenia", "QT prolongation", "Respiratory depression", "Seizures")),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Healthy alcohol intake by sex, age, pregnancy, and lactation", "Pregnancy drug-safety categories and prescribing implications", "Drug interactions among prescribed, non-prescription, and complementary medicines", "Interpreting clinical trials of medicines", "Key neurotransmitters and actions",
+          topic("Mechanism, adverse effects, interactions, and pharmacokinetics of common drug classes", "Analgesics", "Antiarrhythmics", "Antiasthmatics", "Anticoagulants", "Antidepressants", "Antidiabetics", "Antihypertensives", "Antimicrobials", "Antipsychotics", "Benzodiazepines", "Chemotherapeutics", "Diuretics", "Immunosuppressants"),
+          "Effects of liver/renal failure, critical illness, ageing, and pregnancy on pharmacokinetics and dose adjustment", "Empiric antimicrobial selection and dosing using patient factors and local/national guidance",
+          topic("Medication adherence", "Factors affecting adherence", "Improvement strategies"), "Non-pharmacological alternatives to psychotropics", "Pain pharmacotherapy and safe opioid prescribing",
+          topic("Pharmacology and pharmacokinetics", "Absorption", "Bioavailability", "Oral, IV, and transdermal delivery", "Excretion", "Mechanisms of action", "Dose-response", "Metabolism, genetic factors, and CYP450 drug interactions"),
+          topic("Substance-use disorders", "Definitions, epidemiology, prevalence, and age of onset", "Neurobiology of addiction and tolerance", "Addiction treatment, withdrawal management, relapse prevention", "Harm reduction")),
+        section("Investigations and clinical assessment tools",
+          "Liver function and drug clearance", "Renal function and drug clearance", "ECG changes in drug toxicity", "Mental-state examination", "Pain-scoring tools", "Substance-misuse screening and brief harm-reduction interventions",
+          topic("Therapeutic drug monitoring", "Indications, therapeutic range, and response to out-of-range levels", "Identify adverse reactions", "Monitor common adverse reactions", "Monitor renal or hepatic function", "Interpret digoxin, lithium, antibiotics, and anticonvulsant levels"),
+          topic("Withdrawal scales", "Alcohol", "Opioids")),
+        section("Important specific issues",
+          "Self-monitoring medicines for chronic disease (diabetes, hypertension, respiratory disease)", "Ethics and consent for off-label therapies", "When/how to use and interpret alcohol/opioid withdrawal scales in different settings", "Controlled and restricted prescribing legislation",
+          topic("Medication safety", "Antimicrobial stewardship", "Assessing likelihood of adverse reaction/allergy (including Naranjo Scale)", "Polypharmacy, therapeutic cascade, deprescribing", "Error risks: dispensing, dose selection, medicine selection, transcription", "Prescribing for age, pregnancy, renal impairment, liver failure, and critical illness", "Anticoagulant risk–benefit analysis"),
+          "Accurate medication history, including allergies and complementary/alternative medicines", "Patient factors affecting prescribing (adverse reactions, age, pregnancy)", "Phases of drug development", "Adverse drug reactions as a possible differential diagnosis", "Medicine regulatory and funding frameworks")
+      ]},
+      { name:"Respiratory and Sleep Medicine", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Chest pain", "Chronic cough with or without sputum", "Dyspnoea"),
+          topic("Conditions", "Asthma", "Bronchiectasis", "COPD", "Pleural effusion", "Pneumonia", "Primary lung and pleural malignancies", "Pulmonary embolism", topic("Respiratory failure", "Acute", "Chronic"), topic("Sleep disorders", "Insomnia", "Sleep apnoea", "Other sleep-disordered breathing"))),
+        section("Less common or more complex conditions",
+          "Cystic fibrosis", "Interstitial lung disease", "Lung abscess", "Lung transplantation", topic("Pneumothorax", "Primary", "Secondary"), topic("Pulmonary hypertension", "Primary", "Secondary"), "Pulmonary and pleural metastases", "Pulmonary vasculitides", topic("Sleep disorders", "Insomnia and poor sleep habits", "REM sleep behavioural disorder", "Restless legs syndrome and periodic limb movements of sleep"), "Tuberculosis"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Lung and airway anatomy", "Airway inflammation and associated disease", "Ventilation/perfusion matching", "Measurement of ventilation", "Acid–base balance mechanisms", "Gas exchange"),
+        section("Investigations and procedures",
+          "Arterial blood gases", "Pulmonary function (DLCO, flow-volume loops, lung volumes, spirometry)", "Cardiopulmonary exercise tests", "Diagnostic sleep studies", "Endobronchial ultrasound procedures",
+          topic("Imaging", "Chest CT", "Chest ultrasound", "CXR", "CT pulmonary angiography", "PET", "V/Q scan"), "Pulse oximetry", "Six-minute walk test", "Tissue biopsy (pleura, lung parenchyma, lymph nodes)", "Bronchoscopy", "Intercostal catheter insertion", "Thoracentesis with or without pleural ultrasound"),
+        section("Important specific issues",
+          "Public-health implications of investigating/managing respiratory infections (TB, Legionnaires disease, pertussis)", "Ageing effects on respiratory system", "Effects of comorbidity, obesity, and metabolic syndrome", "Environmental toxins (cigarettes, asbestos)", "Pulmonary/systemic circulation and cardiac interactions", "Pregnancy effects on respiratory system", "Sleep-disordered breathing effects on respiratory and cardiorespiratory control", "End-of-life care in respiratory disease", "Insomnia and good sleep habits", "Non-invasive ventilation (COPD, motor neurone disease, obesity hypoventilation)")
+      ]},
+      { name:"Rheumatology", sections:[
+        section("Presentations and conditions",
+          topic("Presentations", "Acute lower back pain", "Acute monoarthritis", "Polyarthritis"),
+          topic("Conditions", topic("Arthritis", "Crystal-associated (gout, pseudogout)", "Generalised and regional osteoarthritis", "Rheumatoid", "Septic"), "Fibromyalgia", topic("Musculoskeletal conditions", "Rotator cuff tear"), "Osteoporosis", "Polymyalgia rheumatica and giant cell arteritis", "Limited and diffuse scleroderma",
+            topic("Seronegative spondyloarthropathies", "Ankylosing spondylitis", "Enteropathic arthritis", "Psoriatic arthritis", "Reactive arthritis"), "Sjögren syndrome", "Systemic lupus erythematosus")),
+        section("Less common or more complex conditions",
+          "Adult-onset Still disease (AOSD)", "Antiphospholipid syndrome", topic("Hereditary connective-tissue disorders", "Ehlers–Danlos syndrome", "Marfan syndrome", "Osteogenesis imperfecta"), "IgG4-related disease",
+          topic("Myopathies", "Dermatomyositis", "Drug-induced", "Inflammatory", "Metabolic", "Polymyositis"), "Neuropathic joint disease", "Periodic fever syndromes", "Sarcoidosis", "Tendinopathy",
+          topic("Vasculitis", "ANCA-associated", "Immune-complex", "Polyarteritis nodosa", "Takayasu arteritis"), "Viral arthritis"),
+        section("Epidemiology, pathophysiology, and clinical sciences",
+          "Epidemiology and pathophysiology of osteoarthritis, osteoporosis, gout, and rheumatoid arthritis", topic("Extra-articular rheumatic disease", "Constitutional symptoms", "Dermatological symptoms", "Inflammatory eye disease", "Internal-organ manifestations"), "Joint-inflammation pathophysiology", "Normal joint structure and physiology", "Actions of common immunosuppressants", "Innate and adaptive immunity",
+          topic("Rheumatoid arthritis treatment", "Biologics", "Common DMARDs", "Prednisone indications and contraindications"), "Clinical inflammation signs and monitoring disease activity"),
+        section("Investigations, procedures, and clinical assessment tools",
+          "EMG and nerve-conduction studies",
+          topic("Laboratory tests", "ANCA", "ACE", "Anti-beta-2 glycoprotein antibody", "Anticardiolipin antibody", "Anti-CCP", "Anti-dsDNA", "ANA", "C3 and C4", "C-reactive protein", "ESR", "ENA", "FBC", "Liver-function tests", "Lupus anticoagulant", "Rheumatoid factor", "Urate", "Urea, electrolytes, and creatinine", "Urinalysis", "Viral-arthritis serology"),
+          "Muscle biopsy", topic("Musculoskeletal imaging", "CT", "DXA", "Dual-energy CT", "MRI", "Nuclear medicine scans"), "Synovial-fluid analysis", "Ultrasound", topic("X-ray", "Hands", "Hips", "Knees", "Shoulders", "Spine and sacroiliac joints"), "Knee synovial-fluid aspiration"),
+        section("Important specific issues", "Cardiovascular morbidity associated with inflammatory rheumatic disease", "Cost and burden of musculoskeletal disease", "Effects of musculoskeletal disorders on mobility and independence", "Treating and monitoring infection in immunosuppressed patients")
+      ]}
+    ];
+
+    const guidesEl = document.getElementById("guides");
+    const searchEl = document.getElementById("guide-search");
+    const emptyEl = document.getElementById("empty");
+
+    function topicText(item) {
+      return item.label + item.children.map(topicText).join(" ");
+    }
+
+    function createTopicList(items) {
+      const list = document.createElement("ul");
+      items.forEach(item => {
+        const entry = document.createElement("li");
+        entry.append(document.createTextNode(item.label));
+        if (item.children.length) entry.append(createTopicList(item.children));
+        list.append(entry);
+      });
+      return list;
+    }
+
+    function setGuideOpen(card, open) {
+      const button = card.querySelector("button");
+      card.classList.toggle("open", open);
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+      button.querySelector("span").textContent = open ? "Hide topics" : "Show topics";
+    }
+
+    guides.forEach(guide => {
+      const card = document.createElement("article");
+      card.className = "guide-card";
+      card.dataset.search = (guide.name + " " + guide.sections.map(group =>
+        group.title + " " + group.items.map(topicText).join(" ")
+      ).join(" ")).toLowerCase();
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-expanded", "false");
+      const name = document.createElement("strong");
+      name.textContent = guide.name;
+      const toggleText = document.createElement("span");
+      toggleText.textContent = "Show topics";
+      button.append(name, toggleText);
+      button.addEventListener("click", () => setGuideOpen(card, !card.classList.contains("open")));
+
+      const content = document.createElement("div");
+      content.className = "guide-content";
+      guide.sections.forEach(group => {
+        const sectionEl = document.createElement("section");
+        sectionEl.className = "guide-section";
+        const heading = document.createElement("h3");
+        heading.textContent = group.title;
+        sectionEl.append(heading, createTopicList(group.items));
+        content.append(sectionEl);
+      });
+
+      card.append(button, content);
+      guidesEl.append(card);
+    });
+
+    searchEl.addEventListener("input", () => {
+      const query = searchEl.value.trim().toLowerCase();
+      let matches = 0;
+      document.querySelectorAll(".guide-card").forEach(card => {
+        const visible = !query || card.dataset.search.includes(query);
+        card.style.display = visible ? "block" : "none";
+        if (query && visible) setGuideOpen(card, true);
+        if (visible) matches++;
+      });
+      emptyEl.style.display = matches ? "none" : "block";
+    });
+  </script>
+</body>
+</html>

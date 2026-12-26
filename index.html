@@ -7,7 +7,7 @@
     <style>
         body {
             font-family: Georgia, "Times New Roman", serif;
-            font-size: 14px;
+            font-size: 12.6px;
             max-width: 1200px;
             margin: clamp(24px, 6vw, 80px) auto;
             padding: 0 clamp(16px, 4vw, 40px);
@@ -16,16 +16,26 @@
             background-color: #FFFFFF;
         }
         header {
+            position: relative;
             background: #D4F1E4;
             padding: clamp(40px, 4vw, 50px) clamp(20px, 4vw, 50px);
             border-radius: 8px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
             margin-bottom: 40px;
         }
+        .yawn-gif {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: clamp(64px, 8vw, 96px);
+            height: auto;
+            border-radius: 8px;
+        }
         h1 {
             color: #2c3e50;
-            font-size: clamp(1.5rem, 3vw, 2rem);
+            font-size: clamp(1.35rem, 2.7vw, 1.8rem);
             margin-top: 0;
+            padding-right: clamp(76px, 10vw, 112px);
         }
         header nav ul {
             list-style: none;
@@ -94,11 +104,13 @@
 <body>
 
     <header>
+        <img class="yawn-gif" src="Yawn.gif" alt="A bunny yawning">
         <h1>time for a generational lock in</h1>
         <nav aria-label="Study pages">
             <ul>
-                <li><a href="writingtools.html">writing tools</a></li>
                 <li><a href="bpt.html">mcq</a></li>
+                <li><a href="knowledge-guides.html">knowledge guides</a></li>
+                <li><a href="writingtools.html">writing tools</a></li>
                 <li><a href="notes.html">notes</a></li>
             </ul>
         </nav>
