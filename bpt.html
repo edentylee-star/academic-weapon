@@ -95,7 +95,7 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
-    margin-bottom: 20px;
+    margin: 64px 0 20px;
   }
   .stat-card {
     background: var(--card);
@@ -133,10 +133,15 @@
   }
   .session-start-row small { color:var(--muted); }
   .session-start-button {
+    display:flex;
+    justify-content:space-between;
+    width:220px;
+    margin-left:auto;
     min-height:50px;
     padding:13px 22px;
     font-size:0.95rem;
   }
+  .session-start-button img { width:32px; height:auto; }
   .utility-actions {
     display:grid;
     grid-template-columns:repeat(3, minmax(0, 1fr));
@@ -558,7 +563,7 @@
 
     <div class="session-start-row">
       <small id="matching-question-count" aria-live="polite"></small>
-      <button class="btn btn-pink session-start-button" onclick="startQuestionSession()">&#10003; start questions</button>
+      <button class="btn btn-pink session-start-button" onclick="startQuestionSession()">start questions <img src="OK.gif" alt="" aria-hidden="true"></button>
     </div>
   </div>
 
