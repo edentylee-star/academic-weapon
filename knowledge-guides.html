@@ -172,11 +172,19 @@
       color:var(--ink);
       text-decoration:none;
     }
-    .objective-block { margin:0 0 20px; }
-    .objective-block > h3 { margin:16px 0 8px; font-size:1rem; color:var(--ink); border-bottom:1px solid var(--border); padding-bottom:4px; }
+    .objective-block { margin:10px 0; border:1px solid var(--border); border-radius:8px; background:#fff; overflow:hidden; }
+    .objective-block > summary { margin:0; padding:12px 14px; cursor:pointer; background:var(--green); color:var(--ink); font-weight:bold; font-size:1rem; list-style:none; }
+    .objective-block > summary::-webkit-details-marker { display:none; }
+    .objective-block > summary:hover { background:#d3efe2; }
+    .objective-block[open] > summary { border-bottom:1px solid var(--border); }
+    .objective-block .objective-content { padding:12px 18px 14px; }
     .objective-block .guide-section h4 { margin:0 0 6px; font-size:0.92rem; color:var(--green-dark); }
     .objective-block ul { margin:0 0 10px; padding-left:22px; }
     .objective-block li { padding:3px 0; }
+    .topic > summary { cursor:pointer; }
+    .guide-section ul ul { list-style:none; padding-left:24px; }
+    .guide-section ul ul li { position:relative; }
+    .guide-section ul ul li::before { content:""; position:absolute; left:-18px; top:0.58em; width:6px; height:6px; border-radius:50%; background:var(--green-dark); }
     @media (max-width:600px) {
       body { margin:70px auto; padding:0 18px; }
       .header { padding:20px 18px; }
@@ -187,11 +195,11 @@
   <details aria-label="Main navigation">
     <summary aria-label="Toggle navigation"><span aria-hidden="true">&#9776;</span></summary>
     <div class="menu-links">
-      <a href="index.html">home</a>
-      <a href="bpt.html">mcq</a>
-      <a href="knowledge-guides.html">knowledge guides</a>
-      <a href="writingtools.html">writing tools</a>
-      <a href="notes.html">notes</a>
+      <a href="bpt.html">MCQ</a>
+      <a href="knowledge-guides.html">Knowledge Guides</a>
+      <a href="index.html">Home</a>
+      <a href="writingtools.html">Writing Tools</a>
+      <a href="notes.html">Notes</a>
     </div>
   </details>
 
@@ -1918,6 +1926,25 @@
       return list;
     }
 
+    function createCollapsibleTopicList(items) {
+      const list = document.createElement("ul");
+      items.forEach(item => {
+        const entry = document.createElement("li");
+        if (item.children.length) {
+          const det = document.createElement("details");
+          det.className = "topic";
+          const sum = document.createElement("summary");
+          sum.textContent = item.label;
+          det.append(sum, createCollapsibleTopicList(item.children));
+          entry.append(det);
+        } else {
+          entry.textContent = item.label;
+        }
+        list.append(entry);
+      });
+      return list;
+    }
+
     function setGuideOpen(card, open) {
       const button = card.querySelector("button");
       card.classList.toggle("open", open);
@@ -1983,29 +2010,23 @@
         const themeContent = document.createElement("div");
         themeContent.className = "theme-content";
         if (["1.1", "1.2", "1.3", "2.1"].includes(theme)) {
-          const objectives = document.createElement("ul");
-          objectives.className = "theme-objectives";
           themeGuides.forEach(guide => {
-            const objective = document.createElement("li");
-            objective.textContent = guide.number + " " + guide.name;
-            objectives.append(objective);
-          });
-          themeContent.append(objectives);
-
-          themeGuides.forEach(guide => {
-            const block = document.createElement("div");
+            const block = document.createElement("details");
             block.className = "objective-block";
-            const heading = document.createElement("h3");
+            const heading = document.createElement("summary");
             heading.textContent = guide.number + " " + guide.name;
             block.append(heading);
+            const contentEl = document.createElement("div");
+            contentEl.className = "objective-content";
             guide.sections.forEach(group => {
               const sectionEl = document.createElement("section");
               sectionEl.className = "guide-section";
               const sectionHeading = document.createElement("h4");
               sectionHeading.textContent = group.title;
-              sectionEl.append(sectionHeading, createTopicList(group.items));
-              block.append(sectionEl);
+              sectionEl.append(sectionHeading, createCollapsibleTopicList(group.items));
+              contentEl.append(sectionEl);
             });
+            block.append(contentEl);
             themeContent.append(block);
           });
         } else if (theme === "2.2") {
