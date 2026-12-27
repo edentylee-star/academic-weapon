@@ -92,8 +92,8 @@
   /* Stats Bar */
   .stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
     margin-bottom: 20px;
   }
   .stat-card {
@@ -124,11 +124,35 @@
     justify-content:space-between;
     align-items:center;
     gap:12px;
-    margin-top:14px;
+    margin:14px 0 200px;
   }
   .session-start-row small { color:var(--muted); }
+  .session-start-button {
+    min-height:50px;
+    padding:13px 22px;
+    font-size:0.95rem;
+  }
+  .utility-actions {
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:8px;
+    margin-top:12px;
+    padding-top:12px;
+    border-top:1px solid var(--border);
+  }
+  .utility-actions .btn {
+    width:100%;
+    min-width:0;
+    justify-content:center;
+    padding:10px 6px;
+    text-align:center;
+    white-space:normal;
+  }
   @media (max-width:600px) {
     .session-start-row { align-items:stretch; flex-direction:column; }
+  }
+  @media (max-width:480px) {
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   .control-group label {
     display: block;
@@ -152,7 +176,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 28px;
+    margin-top: 14px;
     padding-top: 14px;
     border-top: 1px solid var(--border);
     align-items: center;
@@ -529,7 +553,7 @@
 
     <div class="session-start-row">
       <small id="matching-question-count" aria-live="polite"></small>
-      <button class="btn btn-pink" onclick="startQuestionSession()">&#10003; Start questions</button>
+      <button class="btn btn-pink session-start-button" onclick="startQuestionSession()">&#10003; start questions</button>
     </div>
 
     <div class="mode-pills">
@@ -543,7 +567,7 @@
         <input type="checkbox" id="toggle-recall" onchange="renderCurrentQuestion()">
       </label>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+    <div class="utility-actions">
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
       <button class="btn btn-white" onclick="openGeminiKeyModal()">Gemini API Settings</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">Export Progress PDF</button>
