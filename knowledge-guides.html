@@ -95,6 +95,8 @@
     .theme-card > button:hover { background:var(--green) !important; }
     .theme-card > .theme-content { display:none; padding:12px; }
     .theme-card.open > .theme-content { display:block; }
+    .theme-objectives { margin:0 0 12px; padding-left:24px; }
+    .theme-objectives li { padding:3px 0; }
     .guide-card {
       border:1px solid var(--border);
       border-radius:8px;
@@ -214,7 +216,7 @@
       { number:"1.1.2", name:"Conduct an appropriate physical examination", sections:[
         section("Learning objective", "Conduct an appropriate physical examination")
       ]},
-      { number:"1.1.3", name:"Synthesise findings from history and physical examination", sections:[
+      { number:"1.1.3", name:"Synthesise findings from history and physical examination to develop a differential diagnosis and management plan", sections:[
         section("Learning objective", "Develop a differential diagnosis and management plan")
       ]},
       { number:"1.1.4", name:"Plan and arrange investigations appropriately", sections:[
@@ -701,7 +703,9 @@
         themeCard.className = "theme-card curriculum-theme";
         themeCard.dataset.theme = theme;
         themeCard.dataset.search = (theme + " " + themeTitles[theme] + " " + themeGuides.map(guide =>
-          guide.number + " " + guide.name
+          guide.number + " " + guide.name + " " + guide.sections.map(group =>
+            group.title + " " + group.items.map(topicText).join(" ")
+          ).join(" ")
         ).join(" ")).toLowerCase();
 
         const themeButton = document.createElement("button");
@@ -716,10 +720,43 @@
 
         const themeContent = document.createElement("div");
         themeContent.className = "theme-content";
-        const cardsEl = document.createElement("div");
-        cardsEl.className = "theme-guides";
+        if (["1.1", "1.2", "1.3", "2.1"].includes(theme)) {
+          const objectives = document.createElement("ul");
+          objectives.className = "theme-objectives";
+          themeGuides.forEach(guide => {
+            const objective = document.createElement("li");
+            objective.textContent = guide.number + " " + guide.name;
+            objectives.append(objective);
+          });
+          themeContent.append(objectives);
 
-        themeGuides.forEach(guide => {
+          if (theme === "1.2") {
+            const perioperativeGuide = themeGuides.find(guide => guide.number === "1.2.4");
+            perioperativeGuide.sections.forEach(group => {
+              const sectionEl = document.createElement("section");
+              sectionEl.className = "guide-section";
+              const sectionHeading = document.createElement("h3");
+              sectionHeading.textContent = group.title === "Clinical capabilities" ? "Peri-operative care" : group.title;
+              sectionEl.append(sectionHeading, createTopicList(group.items));
+              themeContent.append(sectionEl);
+            });
+          }
+        } else if (theme === "2.2") {
+          themeGuides.forEach(guide => {
+            guide.sections.forEach(group => {
+              const sectionEl = document.createElement("section");
+              sectionEl.className = "guide-section";
+              const sectionHeading = document.createElement("h3");
+              sectionHeading.textContent = group.title;
+              sectionEl.append(sectionHeading, createTopicList(group.items));
+              themeContent.append(sectionEl);
+            });
+          });
+        } else {
+          const cardsEl = document.createElement("div");
+          cardsEl.className = "theme-guides";
+
+          themeGuides.forEach(guide => {
             const card = document.createElement("article");
             card.className = "guide-card";
             card.dataset.search = (guide.number + " " + guide.name + " " + guide.sections.map(group =>
@@ -749,7 +786,8 @@
             cardsEl.append(card);
           });
 
-        themeContent.append(cardsEl);
+          themeContent.append(cardsEl);
+        }
         themeCard.append(themeButton, themeContent);
         domainEl.append(themeCard);
       });
