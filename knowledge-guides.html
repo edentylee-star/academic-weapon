@@ -132,13 +132,13 @@
     .guide-content ul { margin:0; padding-left:20px; }
     .guide-content li { padding:3px 0; }
     .empty { display:none; padding:18px; color:var(--muted); }
-    details {
+    body > details {
       position:fixed;
       top:12px;
       left:12px;
       z-index:10000;
     }
-    summary {
+    body > details > summary {
       display:flex;
       align-items:center;
       justify-content:center;
@@ -155,8 +155,8 @@
       box-shadow:0 2px 5px rgba(0,0,0,.15);
       list-style:none;
     }
-    summary::-webkit-details-marker { display:none; }
-    summary:hover { background:var(--pink); }
+    body > details > summary::-webkit-details-marker { display:none; }
+    body > details > summary:hover { background:var(--pink); }
     .menu-links {
       min-width:170px;
       margin-top:6px;
