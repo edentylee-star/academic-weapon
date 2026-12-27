@@ -36,11 +36,30 @@
   }
 
   .container {
+    display: flex;
+    flex-direction: column;
     max-width: 1120px;
     margin: 28px auto;
     padding: 0 20px 60px;
   }
+  .page-header { order: 0; }
+  .controls-card { order: 1; }
+  .stats-grid { order: 2; }
+  #question-container { display: none; order: 3; }
+  .quiz-view .container {
+    max-width: 900px;
+    margin: 24px auto;
+  }
+  .quiz-view details,
+  .quiz-view .page-header,
+  .quiz-view .stats-grid,
+  .quiz-view .controls-card { display: none !important; }
+  .quiz-view #question-container { display: block; }
   .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
     background: var(--blue);
     padding: 24px 28px;
     border-radius: 8px;
@@ -48,6 +67,7 @@
     margin-bottom: 18px;
   }
   .page-header h1 { margin: 0; color: var(--ink); }
+  .page-header img { display: block; width: 90px; height: auto; flex: 0 0 auto; }
 
   /* Buttons */
   .btn {
@@ -99,6 +119,17 @@
     gap: 14px;
     align-items: end;
   }
+  .session-start-row {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    margin-top:14px;
+  }
+  .session-start-row small { color:var(--muted); }
+  @media (max-width:600px) {
+    .session-start-row { align-items:stretch; flex-direction:column; }
+  }
   .control-group label {
     display: block;
     font-size: 0.702rem;
@@ -107,7 +138,7 @@
     margin-bottom: 5px;
     text-transform: uppercase;
   }
-  select, input[type="text"], input[type="password"], textarea {
+  select, input[type="text"], input[type="password"], input[type="number"], textarea {
     width: 100%;
     padding: 9px 12px;
     border-radius: 8px;
@@ -121,7 +152,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 14px;
+    margin-top: 28px;
     padding-top: 14px;
     border-top: 1px solid var(--border);
     align-items: center;
@@ -140,6 +171,18 @@
     border-color: #f472b6;
     color: #4a042e;
   }
+  .recall-toggle-row { margin-top: 8px; }
+  .recall-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  }
+  .recall-toggle-label input { width: auto; margin: 0; }
 
   /* Question Card */
   .q-card {
@@ -406,8 +449,8 @@
     summary { background:#E1F5EC !important; border-color:#b6d9c3 !important; list-style:none; }
     summary::-webkit-details-marker { display:none; }
     summary:hover { background:#FFDBC4 !important; }
-    button:not(.secondary):not(.btn-dark):not(.btn-white), .btn-pink, .btn-blue, .btn-gemini, .arrow-button { background:#FFDBC4 !important; color:#2c3e50 !important; }
-    button:not(.secondary):not(.btn-dark):not(.btn-white):hover, .btn-pink:hover, .btn-blue:hover, .btn-gemini:hover, .arrow-button:hover { background:#FFDBC4 !important; }
+    button:not(.secondary):not(.btn-dark):not(.btn-white):not(.option-btn), .btn-pink, .btn-blue, .btn-gemini, .arrow-button { background:#FFDBC4 !important; color:#2c3e50 !important; }
+    button:not(.secondary):not(.btn-dark):not(.btn-white):not(.option-btn):hover, .btn-pink:hover, .btn-blue:hover, .btn-gemini:hover, .arrow-button:hover { background:#FFDBC4 !important; }
     button.secondary, .btn-white { background:#eff8f2 !important; color:#2c3e50 !important; }
     input, textarea, select { border-color:#c4e3d0 !important; }
     #filter-discipline { background:var(--blue-soft) !important; color:#0369a1 !important; border-color:#bae6fd !important; }
@@ -433,6 +476,7 @@
 
   <header class="page-header">
     <h1>questions</h1>
+    <img src="WAAHHH.gif" alt="" aria-hidden="true">
   </header>
 
   <!-- Summary KPIs -->
@@ -459,7 +503,7 @@
   <div class="controls-card">
     <div class="controls-row">
       <div class="control-group">
-        <label for="filter-discipline">Filter by RACP Discipline</label>
+        <label for="filter-discipline">Filter by discipline</label>
         <select id="filter-discipline" onchange="resetQueueAndRender()">
           <option value="ALL">All 18 RACP Disciplines</option>
         </select>
@@ -477,15 +521,26 @@
         </select>
       </div>
 
+      <div class="control-group">
+        <label for="session-question-count">Questions per session</label>
+        <input type="number" id="session-question-count" min="1" value="10">
+      </div>
+    </div>
+
+    <div class="session-start-row">
+      <small id="matching-question-count" aria-live="polite"></small>
+      <button class="btn btn-pink" onclick="startQuestionSession()">&#10003; Start questions</button>
     </div>
 
     <div class="mode-pills">
       <span style="font-size:0.72rem;font-weight:700;color:var(--muted);">Study Mode:</span>
       <button class="pill active" id="pill-all" onclick="setStudyMode('all')">Practice Pool</button>
       <button class="pill" id="pill-incorrect" onclick="setStudyMode('incorrect')">Incorrect / Low Accuracy Review</button>
-      <label style="margin-left:auto;font-size:0.756rem;display:flex;align-items:center;gap:6px;cursor:pointer;">
+    </div>
+    <div class="recall-toggle-row">
+      <label class="recall-toggle-label">
+        Active Recall Scratchpad before MCQs:
         <input type="checkbox" id="toggle-recall" onchange="renderCurrentQuestion()">
-        Active Recall Scratchpad before MCQs
       </label>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
@@ -908,6 +963,10 @@ let queue = [];
 let currentIndex = 0;
 let answeredCurrent = false;
 let geminiHistory = [];
+const sessionParams = new URLSearchParams(window.location.search);
+const isSessionView = sessionParams.get("session") === "1";
+let sessionQuestionLimit = 0;
+let sessionQuestionIds = [];
 
 function loadState() {
   const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
@@ -961,6 +1020,32 @@ function populateDropdowns() {
   });
 }
 
+function configureSessionView() {
+  if (!isSessionView) return;
+
+  document.body.classList.add("quiz-view");
+  const discipline = sessionParams.get("discipline");
+  const science = sessionParams.get("science");
+  const disciplineFilter = document.getElementById("filter-discipline");
+  const scienceFilter = document.getElementById("filter-science");
+  if (Array.from(disciplineFilter.options).some(option => option.value === discipline)) {
+    disciplineFilter.value = discipline;
+  }
+  if (Array.from(scienceFilter.options).some(option => option.value === science)) {
+    scienceFilter.value = science;
+  }
+
+  studyMode = sessionParams.get("mode") === "incorrect" ? "incorrect" : "all";
+  document.querySelectorAll(".pill").forEach(pill => pill.classList.remove("active"));
+  document.getElementById("pill-" + studyMode).classList.add("active");
+  const recallToggle = document.getElementById("toggle-recall");
+  recallToggle.checked = sessionParams.get("recall") === "1";
+
+  const requestedLimit = Number.parseInt(sessionParams.get("count") || "10", 10);
+  sessionQuestionLimit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? requestedLimit : 10;
+  sessionQuestionIds = (sessionParams.get("ids") || "").split(",").filter(Boolean);
+}
+
 function buildQueue() {
   const discFilter = document.getElementById("filter-discipline").value;
   const sciFilter = document.getElementById("filter-science").value;
@@ -997,8 +1082,65 @@ function isEasyQuestion(q) {
 
 function resetQueueAndRender() {
   buildQueue();
+  if (isSessionView) {
+    if (sessionQuestionIds.length) {
+      const questionsById = new Map(questions.map(question => [question.id, question]));
+      const discipline = document.getElementById("filter-discipline").value;
+      const science = document.getElementById("filter-science").value;
+      queue = sessionQuestionIds
+        .map(id => questionsById.get(id))
+        .filter(question => question &&
+          (discipline === "ALL" || question.discipline === discipline) &&
+          (science === "ALL" || question.science === science) &&
+          (studyMode !== "incorrect" ||
+            (progress[question.id] && progress[question.id].attempts > 0 &&
+              progress[question.id].correct / progress[question.id].attempts < 0.7)))
+        .slice(0, sessionQuestionLimit);
+    } else {
+      queue = queue.slice(0, sessionQuestionLimit);
+    }
+  }
   updateStats();
+  const countInput = document.getElementById("session-question-count");
+  const availableCount = document.getElementById("matching-question-count");
+  countInput.max = Math.max(1, queue.length);
+  availableCount.textContent = queue.length
+    ? `${queue.length} matching questions available`
+    : "No questions match these filters";
   renderCurrentQuestion();
+}
+
+function startQuestionSession() {
+  const countInput = document.getElementById("session-question-count");
+  const requestedCount = Number.parseInt(countInput.value, 10);
+  if (!Number.isInteger(requestedCount) || requestedCount < 1) {
+    countInput.focus();
+    countInput.reportValidity();
+    return;
+  }
+
+  buildQueue();
+  if (!queue.length) {
+    alert("No questions match these filters. Adjust the filters or choose Practice Pool.");
+    return;
+  }
+
+  const count = Math.min(requestedCount, queue.length);
+  for (let i = queue.length - 1; i > 0; i--) {
+    const swapIndex = Math.floor(Math.random() * (i + 1));
+    [queue[i], queue[swapIndex]] = [queue[swapIndex], queue[i]];
+  }
+  const sessionQuestionIds = queue.slice(0, count).map(question => question.id);
+  const params = new URLSearchParams({
+    session: "1",
+    discipline: document.getElementById("filter-discipline").value,
+    science: document.getElementById("filter-science").value,
+    mode: studyMode,
+    recall: document.getElementById("toggle-recall").checked ? "1" : "0",
+    count: String(count),
+    ids: sessionQuestionIds.join(",")
+  });
+  window.location.href = `${window.location.pathname}?${params.toString()}`;
 }
 
 function setStudyMode(mode) {
@@ -1073,7 +1215,8 @@ function renderCurrentQuestion() {
     <div class="rationale-box" id="rationale-box">
       <div id="recall-recap-slot"></div>
       <div class="rationale-text">
-        <strong>RACP Knowledge Guide Rationale:</strong><br>${q.rationale}
+        <strong>Answer:</strong> ${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}<br><br>
+        <strong>Rationale:</strong><br>${q.rationale}
       </div>
 
       <!-- Gemini Tutor Integration -->
@@ -1267,6 +1410,14 @@ function nextQuestion() {
     currentIndex++;
     answeredCurrent = false;
     renderCurrentQuestion();
+  } else if (isSessionView) {
+    document.getElementById("question-container").innerHTML = `
+      <div style="text-align:center;padding:32px 12px;">
+        <h2>Session complete</h2>
+        <p style="color:var(--muted);">You completed ${queue.length} questions.</p>
+        <a class="btn btn-pink" href="bpt.html">&#8592; Back to setup</a>
+      </div>
+    `;
   } else {
     resetQueueAndRender();
   }
@@ -1390,6 +1541,7 @@ function exportProgressPDF() {
 // Init
 loadState();
 populateDropdowns();
+configureSessionView();
 resetQueueAndRender();
 </script>
 </body>
