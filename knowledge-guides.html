@@ -181,7 +181,12 @@
     .objective-block .guide-section h4 { margin:0 0 6px; font-size:0.92rem; color:var(--green-dark); }
     .objective-block ul { margin:0 0 10px; padding-left:22px; }
     .objective-block li { padding:3px 0; }
-    .topic > summary { cursor:pointer; }
+    .guide-section li.topic-item { list-style:none; }
+    .guide-section ul ul li.topic-item::before { display:none; }
+    .topic > summary { cursor:pointer; list-style:none; }
+    .topic > summary::-webkit-details-marker { display:none; }
+    .topic > summary::before { content:"\25B6"; display:inline-block; margin-right:7px; font-size:0.68em; color:var(--green-dark); transition:transform .15s ease; }
+    .topic[open] > summary::before { transform:rotate(90deg); }
     .guide-section ul ul { list-style:none; padding-left:24px; }
     .guide-section ul ul li { position:relative; }
     .guide-section ul ul li::before { content:""; position:absolute; left:-18px; top:0.58em; width:6px; height:6px; border-radius:50%; background:var(--green-dark); }
@@ -1931,6 +1936,7 @@
       items.forEach(item => {
         const entry = document.createElement("li");
         if (item.children.length) {
+          entry.className = "topic-item";
           const det = document.createElement("details");
           det.className = "topic";
           const sum = document.createElement("summary");
