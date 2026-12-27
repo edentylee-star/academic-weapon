@@ -178,6 +178,8 @@
     .objective-block > summary:hover { background:#d3efe2; }
     .objective-block[open] > summary { border-bottom:1px solid var(--border); }
     .objective-block .objective-content { padding:12px 18px 14px; }
+    .objective-columns { display:grid; grid-template-columns:1fr 1fr; gap:4px 32px; align-items:start; }
+    @media (max-width:820px) { .objective-columns { grid-template-columns:1fr; } }
     .objective-block .guide-section h4 { margin:0 0 6px; font-size:0.92rem; color:var(--green-dark); }
     .objective-block ul { margin:0 0 10px; padding-left:22px; }
     .objective-block li { padding:3px 0; }
@@ -412,7 +414,7 @@
               "Techniques for enhancing medication safety.",
               "Factors predisposing to polypharmacy (therapeutic cascade) and reasons for over prescribing.",
               "Delivery techniques for specific medicines."),
-          "Analgesics (see 1.2.1).",
+          topic("Analgesics", "See 1.2.1."),
           topic("Anticoagulant therapy",
               "Actions and indications of anticoagulants, both prophylactic and therapeutic.",
               "Drug interactions, adverse effects, pharmacokinetics, monitoring of anticoagulation."),
@@ -1016,7 +1018,7 @@
           "If there are complications or procedural intervention is required, recognises this, provides initial emergency management and refers appropriately.")]},
       { number:"2.2.1", name:"General Medicine", sections:[
         section("Presentations and conditions",
-          topic("Presentations", "Constipation", topic("Undifferentiated presentations", "Abdominal pain", "Acute red eye", "Anaemia", "Chest pain", "Confusion", "Delirium", "Diarrhoea", "Fatigue", "Fever and sepsis", "Pain and swelling", "Reduced level of consciousness", "Seizure", "Shortness of breath", "Syncope or pre-syncope", "Visual disturbance", "Vomiting", "Weakness", "Weight loss")),
+          topic("Presentations", "Abdominal pain", "Acute red eye", "Anaemia", "Chest pain", "Confusion", "Constipation", "Delirium", "Diarrhoea", "Fatigue", "Fever and sepsis", "Pain and swelling", "Reduced level of consciousness", "Seizure", "Shortness of breath", "Syncope or pre-syncope", "Visual disturbance", "Vomiting", "Weakness", "Weight loss")),
           topic("Conditions", topic("Autonomic dysfunction", "Diabetes", "Erectile dysfunction", "Gastroparesis", "Neurogenic bladder", "Parkinson disease", "Postural hypotension"), "Cellulitis",
             topic("Family dysfunction", topic("Abuse", "Elder", "Financial", "Physical", "Psychological or emotional", "Sexual"), "Neglect"), "Acute and chronic hypertension",
             topic("Hypotension or shock", "Anaphylactic", "Cardiogenic", "Hypovolaemic", "Neurogenic", "Septic"),
@@ -2024,14 +2026,17 @@
             block.append(heading);
             const contentEl = document.createElement("div");
             contentEl.className = "objective-content";
+            const cols = document.createElement("div");
+            cols.className = "objective-columns";
             guide.sections.forEach(group => {
               const sectionEl = document.createElement("section");
               sectionEl.className = "guide-section";
               const sectionHeading = document.createElement("h4");
               sectionHeading.textContent = group.title;
               sectionEl.append(sectionHeading, createCollapsibleTopicList(group.items));
-              contentEl.append(sectionEl);
+              cols.append(sectionEl);
             });
+            contentEl.append(cols);
             block.append(contentEl);
             themeContent.append(block);
           });
