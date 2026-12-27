@@ -131,6 +131,23 @@
     .guide-section h3 { margin:0 0 6px; font-size:0.92rem; color:var(--green-dark); }
     .guide-content ul { margin:0; padding-left:20px; }
     .guide-content li { padding:3px 0; }
+    .guide-section > ul > li::marker { color:var(--green-dark); }
+    .guide-section .pathway-link {
+      display:inline-block;
+      width:auto !important;
+      min-height:0 !important;
+      margin-left:6px;
+      padding:0 2px !important;
+      border:0 !important;
+      background:transparent !important;
+      color:#f97316 !important;
+      font:inherit;
+      line-height:1;
+      cursor:pointer;
+      vertical-align:baseline;
+    }
+    .guide-section .pathway-link:hover { background:transparent !important; color:#ea580c !important; }
+    .guide-section .pathway-link:focus-visible { outline:2px solid #f97316; outline-offset:2px; border-radius:2px; }
     .empty { display:none; padding:18px; color:var(--muted); }
     body > details {
       position:fixed;
@@ -202,11 +219,11 @@
   <details aria-label="Main navigation">
     <summary aria-label="Toggle navigation"><span aria-hidden="true">&#9776;</span></summary>
     <div class="menu-links">
-      <a href="bpt.html">MCQ</a>
-      <a href="knowledge-guides.html">Knowledge Guides</a>
-      <a href="index.html">Home</a>
-      <a href="writingtools.html">Writing Tools</a>
-      <a href="notes.html">Notes</a>
+      <a href="index.html">home</a>
+      <a href="bpt.html">mcq</a>
+      <a href="knowledge-guides.html">knowledge guides</a>
+      <a href="writingtools.html">writing tools</a>
+      <a href="biochem-pathways.html">biochem pathways</a>
     </div>
   </details>
 
@@ -1922,11 +1939,51 @@
       return item.label + item.children.map(topicText).join(" ");
     }
 
+    const pathwayMatches = [
+      { id:"ppp", name:"pentose phosphate pathway", pattern:/\b(pentose phosphate|g6pd|glucose-6-phosphate dehydrogenase|nadph|ribose-5-phosphate)\b/i },
+      { id:"folate", name:"folate and methionine cycle", pattern:/\b(folate|folic acid|methionine|homocysteine|one-carbon|cobalamin|vitamin b12|methylation|megaloblastic|methotrexate|thymidylate)\b/i },
+      { id:"nucleotides", name:"nucleotide synthesis", pattern:/\b(nucleotide|purine|pyrimidine|uric acid|hyperuricaemia|hyperuricemia|gout|dna synthesis|rna synthesis|tumou?r lysis syndrome)\b/i },
+      { id:"urea", name:"urea cycle", pattern:/\b(urea cycle|hyperamm?onaemia|hyperamm?onemia|ammonia|ammonium|nitrogen metabolism|hyperammonaemic|hyperammonemic)\b/i },
+      { id:"ketogenesis", name:"ketogenesis", pattern:/\b(ketone|ketogenesis|ketoacidosis|diabetic ketoacidosis)\b/i },
+      { id:"beta_ox", name:"fatty acid beta-oxidation", pattern:/\b(beta-oxidation|β-oxidation|fatty acid oxidation|carnitine shuttle|acylcarnitine|medium-chain acyl-coa dehydrogenase|mcad deficiency)\b/i },
+      { id:"amino_acids", name:"amino acid catabolism", pattern:/\b(amino acid|amino-acid|protein catabolism|phenylalanine|phenylketonuria|tyrosine catabolism|branched-chain|maple syrup urine disease|transamination|glutamate dehydrogenase)\b/i },
+      { id:"glycolysis", name:"glycolysis and gluconeogenesis", pattern:/\b(glycolysis|gluconeogenesis|pyruvate|lactate|lactic acidosis|cori cycle|glycolytic|anaerobic glycolysis|carbohydrate metabolism|glucose metabolism|glucose homeostasis)\b/i },
+      { id:"glycogen", name:"glycogen metabolism", pattern:/\b(glycogen|glycogenesis|glycogenolysis|glucose-6-phosphatase|glucose metabolism|carbohydrate metabolism|glucose homeostasis|hypoglyc[a-z]*emia|hyperglyc[a-z]*emia|diabetes mellitus|insulin resistance|insulin)\b/i },
+      { id:"fa_synthesis", name:"fatty acid and cholesterol synthesis", pattern:/\b(cholesterol|lipoprotein|triglyceride|dyslip\w*|hyperlip\w*|lipid|fatty acid synthesis|lipogenesis|statins?|atherosclerosis)\b/i },
+      { id:"etc", name:"respiratory chain and oxidative phosphorylation", pattern:/\b(oxidative phosphorylation|electron transport|respiratory chain|atp synthase|atp production|atp generation|cellular respiration|energy metabolism|energy production|mitochondrial disease|mitochondrial dysfunction|mitochondrial metabolism)\b/i },
+      { id:"krebs", name:"Krebs/TCA cycle", pattern:/\b(krebs|tca cycle|citric acid cycle|tricarboxylic acid|acetyl-coa|citrate|succinyl-coa|succinate|pyruvate oxidation|energy metabolism|energy production)\b/i },
+      { id:"diet", name:"digestion, absorption, and nutrient transport", pattern:/\b(digestion|absorption|absorptive|dietary|nutrient|macronutrient|malnutrition|chylomicron|enterocyte|intestinal transport|fat-soluble vitamin)\b/i },
+      { id:"anaerobic", name:"anaerobic respiration", pattern:/\b(anaerobic respiration|denitrification|fermentation)\b/i }
+    ];
+
+    function pathwayMatchesFor(label) {
+      return pathwayMatches.filter(pathway => pathway.pattern.test(label));
+    }
+
+    function appendPathwayButton(parent, label) {
+      const matches = pathwayMatchesFor(label);
+      if (!matches.length) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "pathway-link";
+      button.textContent = "★";
+      const names = matches.map(pathway => pathway.name).join(", ");
+      button.title = "Open related biochemical pathway: " + names;
+      button.setAttribute("aria-label", button.title);
+      button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        window.location.href = "biochem-pathways.html?pathway=" + encodeURIComponent(matches[0].id);
+      });
+      parent.append(button);
+    }
+
     function createTopicList(items) {
       const list = document.createElement("ul");
       items.forEach(item => {
         const entry = document.createElement("li");
         entry.append(document.createTextNode(item.label));
+        appendPathwayButton(entry, item.label);
         if (item.children.length) entry.append(createTopicList(item.children));
         list.append(entry);
       });
@@ -1942,15 +1999,39 @@
           const det = document.createElement("details");
           det.className = "topic";
           const sum = document.createElement("summary");
-          sum.textContent = item.label;
+          sum.append(document.createTextNode(item.label));
+          appendPathwayButton(sum, item.label);
           det.append(sum, createCollapsibleTopicList(item.children));
           entry.append(det);
         } else {
-          entry.textContent = item.label;
+          entry.append(document.createTextNode(item.label));
+          appendPathwayButton(entry, item.label);
         }
         list.append(entry);
       });
       return list;
+    }
+
+    function appendGuideGroup(parent, group, headingTag, createList) {
+      const categoryTopics = group.items.filter(item => item.label === "Presentations" || item.label === "Conditions");
+      if (categoryTopics.length) {
+        categoryTopics.forEach(topic => {
+          const sectionEl = document.createElement("section");
+          sectionEl.className = "guide-section";
+          const sectionHeading = document.createElement(headingTag);
+          sectionHeading.textContent = topic.label;
+          sectionEl.append(sectionHeading, createList(topic.children));
+          parent.append(sectionEl);
+        });
+        return;
+      }
+
+      const sectionEl = document.createElement("section");
+      sectionEl.className = "guide-section";
+      const sectionHeading = document.createElement(headingTag);
+      sectionHeading.textContent = group.title;
+      sectionEl.append(sectionHeading, createList(group.items));
+      parent.append(sectionEl);
     }
 
     function setGuideOpen(card, open) {
@@ -2029,12 +2110,7 @@
             const cols = document.createElement("div");
             cols.className = "objective-columns";
             guide.sections.forEach(group => {
-              const sectionEl = document.createElement("section");
-              sectionEl.className = "guide-section";
-              const sectionHeading = document.createElement("h4");
-              sectionHeading.textContent = group.title;
-              sectionEl.append(sectionHeading, createCollapsibleTopicList(group.items));
-              cols.append(sectionEl);
+              appendGuideGroup(cols, group, "h4", createCollapsibleTopicList);
             });
             contentEl.append(cols);
             block.append(contentEl);
@@ -2043,12 +2119,7 @@
         } else if (theme === "2.2") {
           themeGuides.forEach(guide => {
             guide.sections.forEach(group => {
-              const sectionEl = document.createElement("section");
-              sectionEl.className = "guide-section";
-              const sectionHeading = document.createElement("h3");
-              sectionHeading.textContent = group.title;
-              sectionEl.append(sectionHeading, createTopicList(group.items));
-              themeContent.append(sectionEl);
+              appendGuideGroup(themeContent, group, "h3", createTopicList);
             });
           });
         } else {
@@ -2073,12 +2144,7 @@
             const content = document.createElement("div");
             content.className = "guide-content";
             guide.sections.forEach(group => {
-              const sectionEl = document.createElement("section");
-              sectionEl.className = "guide-section";
-              const sectionHeading = document.createElement("h3");
-              sectionHeading.textContent = group.title;
-              sectionEl.append(sectionHeading, createTopicList(group.items));
-              content.append(sectionEl);
+              appendGuideGroup(content, group, "h3", createTopicList);
             });
 
             card.append(button, content);

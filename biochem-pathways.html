@@ -221,11 +221,11 @@
       <details class="site-nav" aria-label="Main navigation">
         <summary aria-label="Toggle navigation"><span aria-hidden="true">&#9776;</span></summary>
         <div class="site-nav-links">
-          <a href="bpt.html">MCQ</a>
-          <a href="knowledge-guides.html">Knowledge Guides</a>
-          <a href="index.html">Home</a>
-          <a href="writingtools.html">Writing Tools</a>
-          <a href="notes.html">Notes</a>
+          <a href="index.html">home</a>
+          <a href="bpt.html">mcq</a>
+          <a href="knowledge-guides.html">knowledge guides</a>
+          <a href="writingtools.html">writing tools</a>
+          <a href="biochem-pathways.html">biochem pathways</a>
         </div>
       </details>
       <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-600 to-indigo-700 flex items-center justify-center text-white shadow-sm shrink-0">
@@ -2290,6 +2290,8 @@
     document.addEventListener("click", (e) => { if (!e.target.closest("#searchInput, #searchResults")) searchResults.classList.add("hidden"); });
 
     applyViewBox();
+    const requestedPathway = new URLSearchParams(window.location.search).get("pathway");
+    if (requestedPathway && PATHWAYS[requestedPathway]) focusPathway(requestedPathway);
   </script>
 </body>
 </html>
