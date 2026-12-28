@@ -155,7 +155,7 @@
   .session-start-button img { width:32px; height:auto; }
   .utility-actions {
     display:grid;
-    grid-template-columns:repeat(3, minmax(0, 1fr));
+    grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));
     gap:8px;
     margin-top:12px;
     padding-top:12px;
@@ -192,6 +192,76 @@
     font-family: inherit;
     background: #fff;
     color: var(--ink);
+  }
+  .discipline-picker {
+    position: relative;
+  }
+  .discipline-trigger {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #bae6fd;
+    font-size: 0.828rem;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .discipline-trigger-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .discipline-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    min-width: 240px;
+    max-height: 280px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+    padding: 6px;
+    z-index: 35;
+  }
+  .discipline-picker.open .discipline-menu {
+    display: block;
+  }
+  .control-group .discipline-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 400;
+    text-transform: none;
+    color: var(--ink);
+    cursor: pointer;
+    margin: 0;
+  }
+  .control-group .discipline-option:hover {
+    background: var(--blue-soft);
+  }
+  .control-group .discipline-option.all-option {
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+    border-radius: 6px 6px 0 0;
+    margin-bottom: 4px;
+    padding-bottom: 8px;
+  }
+  .control-group .discipline-option input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    flex-shrink: 0;
+    cursor: pointer;
   }
   .mode-pills {
     display: flex;
@@ -568,7 +638,7 @@
     button.gemini-toggle:not(.secondary):not(.btn-dark):not(.btn-white):not(.option-btn):hover { background:#d8b4fe !important; }
     button.secondary, .btn-white { background:#eff8f2 !important; color:#2c3e50 !important; }
     input, textarea, select { border-color:#c4e3d0 !important; }
-    #filter-discipline { background:var(--blue-soft) !important; color:#0369a1 !important; border-color:#bae6fd !important; }
+    #filter-discipline, #filter-discipline:hover { background:var(--blue-soft) !important; color:#0369a1 !important; border-color:#bae6fd !important; }
     #filter-science { background:var(--pink-soft) !important; color:#9d174b !important; border-color:#fbcfe8 !important; }
     input:focus, textarea:focus, select:focus { border-color:#6fa781 !important; }
     input[type="checkbox"], input[type="radio"] { accent-color:#FFDBC4; }
@@ -618,9 +688,13 @@
     <div class="controls-row">
       <div class="control-group">
         <label for="filter-discipline">Filter by discipline</label>
-        <select id="filter-discipline" onchange="resetQueueAndRender()">
-          <option value="ALL">All 18 RACP Disciplines</option>
-        </select>
+        <div class="discipline-picker" id="discipline-picker">
+          <button type="button" id="filter-discipline" class="discipline-trigger" aria-haspopup="listbox" aria-expanded="false" onclick="toggleDisciplineMenu()">
+            <span class="discipline-trigger-text" id="filter-discipline-label">All Disciplines</span>
+            <span aria-hidden="true">&#9662;</span>
+          </button>
+          <div class="discipline-menu" id="discipline-dropdown-list" role="listbox" aria-multiselectable="true"></div>
+        </div>
       </div>
 
       <div class="control-group">
@@ -637,13 +711,21 @@
 
       <div class="control-group">
         <label for="session-question-count">Questions per session</label>
-        <input type="number" id="session-question-count" min="1" value="10">
+        <input type="number" id="session-question-count" min="1" max="30" value="10">
+      </div>
+
+      <div class="control-group">
+        <label for="session-question-mix">Question mix</label>
+        <select id="session-question-mix" onchange="updateSessionAvailability()">
+          <option value="all-new">All new questions</option>
+          <option value="mixed">New questions with repeats mixed in</option>
+        </select>
       </div>
     </div>
 
     <div class="session-start-row">
       <small id="matching-question-count" aria-live="polite"></small>
-      <button class="btn btn-pink session-start-button" onclick="startQuestionSession()">start questions <img src="OK.gif" alt="" aria-hidden="true"></button>
+      <button class="btn btn-pink session-start-button" id="start-session-btn" onclick="startQuestionSession()">start questions <img src="OK.gif" alt="" aria-hidden="true"></button>
     </div>
   </div>
 
@@ -661,8 +743,6 @@
     </div>
     <div class="utility-actions">
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
-      <button class="btn btn-gemini" id="gen-mcq-btn" onclick="generateGeminiMCQs()">+ Generate 5 MCQs with Gemini</button>
-      <button class="btn btn-white" onclick="openGeminiKeyModal()">Gemini API Settings</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">Export Progress PDF</button>
     </div>
   </div>
@@ -1347,20 +1427,114 @@ function getDisciplineStats(disc) {
   return { total: discQs.length, attempts, correct, mastered, acc };
 }
 
+function getSelectedDisciplines() {
+  return Array.from(document.querySelectorAll('#discipline-dropdown-list input[data-discipline]:checked'))
+    .map(cb => cb.dataset.discipline);
+}
+
+function isAllDisciplinesSelected(selected = getSelectedDisciplines()) {
+  return selected.length === DISCIPLINES.length;
+}
+
+function updateDisciplineLabel() {
+  const selected = getSelectedDisciplines();
+  const allBox = document.getElementById("disc-all-checkbox");
+  const labelEl = document.getElementById("filter-discipline-label");
+  const trigger = document.getElementById("filter-discipline");
+  if (allBox) {
+    allBox.checked = selected.length === DISCIPLINES.length;
+    allBox.indeterminate = selected.length > 0 && selected.length < DISCIPLINES.length;
+  }
+  if (!labelEl) return;
+  if (selected.length === DISCIPLINES.length) {
+    labelEl.textContent = "All Disciplines";
+    if (trigger) trigger.title = "All Disciplines";
+  } else if (selected.length === 0) {
+    labelEl.textContent = "No disciplines selected";
+    if (trigger) trigger.title = "No disciplines selected";
+  } else if (selected.length === 1) {
+    labelEl.textContent = selected[0];
+    if (trigger) trigger.title = selected[0];
+  } else {
+    labelEl.textContent = `${selected.length} Disciplines selected`;
+    if (trigger) trigger.title = selected.join(", ");
+  }
+}
+
+function toggleDisciplineMenu(forceOpen) {
+  const picker = document.getElementById("discipline-picker");
+  const trigger = document.getElementById("filter-discipline");
+  if (!picker || !trigger) return;
+  const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !picker.classList.contains("open");
+  picker.classList.toggle("open", shouldOpen);
+  trigger.setAttribute("aria-expanded", String(shouldOpen));
+}
+
+function toggleAllDisciplines(checked) {
+  document.querySelectorAll('#discipline-dropdown-list input[data-discipline]').forEach(cb => {
+    cb.checked = checked;
+  });
+  updateDisciplineLabel();
+  resetQueueAndRender();
+}
+
+function onDisciplineCheckboxChange() {
+  updateDisciplineLabel();
+  resetQueueAndRender();
+}
+
+function setSelectedDisciplines(list) {
+  const allowed = new Set(list);
+  document.querySelectorAll('#discipline-dropdown-list input[data-discipline]').forEach(cb => {
+    cb.checked = allowed.has(cb.dataset.discipline);
+  });
+  updateDisciplineLabel();
+}
+
+document.addEventListener("click", e => {
+  const picker = document.getElementById("discipline-picker");
+  if (picker && picker.classList.contains("open") && !picker.contains(e.target)) {
+    toggleDisciplineMenu(false);
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") toggleDisciplineMenu(false);
+});
+
 function populateDropdowns() {
-  const filterDisc = document.getElementById("filter-discipline");
+  const discList = document.getElementById("discipline-dropdown-list");
   const newDisc = document.getElementById("new-disc");
+
+  const allLabel = document.createElement("label");
+  allLabel.className = "discipline-option all-option";
+  const allCb = document.createElement("input");
+  allCb.type = "checkbox";
+  allCb.id = "disc-all-checkbox";
+  allCb.checked = true;
+  allCb.addEventListener("change", () => toggleAllDisciplines(allCb.checked));
+  allLabel.appendChild(allCb);
+  allLabel.appendChild(document.createTextNode("All Disciplines"));
+  discList.appendChild(allLabel);
+
   DISCIPLINES.forEach(d => {
-    const opt1 = document.createElement("option");
-    opt1.value = d;
-    opt1.textContent = d;
-    filterDisc.appendChild(opt1);
+    const itemLabel = document.createElement("label");
+    itemLabel.className = "discipline-option";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.dataset.discipline = d;
+    cb.checked = true;
+    cb.addEventListener("change", onDisciplineCheckboxChange);
+    itemLabel.appendChild(cb);
+    itemLabel.appendChild(document.createTextNode(d));
+    discList.appendChild(itemLabel);
 
     const opt2 = document.createElement("option");
     opt2.value = d;
     opt2.textContent = d;
     newDisc.appendChild(opt2);
   });
+
+  updateDisciplineLabel();
 }
 
 function configureSessionView() {
@@ -1369,10 +1543,10 @@ function configureSessionView() {
   document.body.classList.add("quiz-view");
   const discipline = sessionParams.get("discipline");
   const science = sessionParams.get("science");
-  const disciplineFilter = document.getElementById("filter-discipline");
   const scienceFilter = document.getElementById("filter-science");
-  if (Array.from(disciplineFilter.options).some(option => option.value === discipline)) {
-    disciplineFilter.value = discipline;
+  if (discipline && discipline !== "ALL") {
+    const parsed = discipline.split("|").filter(d => DISCIPLINES.includes(d));
+    if (parsed.length) setSelectedDisciplines(parsed);
   }
   if (Array.from(scienceFilter.options).some(option => option.value === science)) {
     scienceFilter.value = science;
@@ -1401,10 +1575,11 @@ function shuffleOptions(question) {
 }
 
 function buildQueue() {
-  const discFilter = document.getElementById("filter-discipline").value;
+  const selectedDiscs = getSelectedDisciplines();
+  const allDiscs = isAllDisciplinesSelected(selectedDiscs);
   const sciFilter = document.getElementById("filter-science").value;
-  let filtered = questions.filter(q => {
-    if (discFilter !== "ALL" && q.discipline !== discFilter) return false;
+  let filtered = selectedDiscs.length === 0 ? [] : questions.filter(q => {
+    if (!allDiscs && !selectedDiscs.includes(q.discipline)) return false;
     if (sciFilter !== "ALL" && q.science !== sciFilter) return false;
 
     const p = progress[q.id];
@@ -1457,21 +1632,35 @@ function isEasyQuestion(q) {
   return (progress[q.id]?.correct || 0) >= 2;
 }
 
+function updateSessionAvailability() {
+  const countInput = document.getElementById("session-question-count");
+  const availableCount = document.getElementById("matching-question-count");
+  const mixSelect = document.getElementById("session-question-mix");
+  if (!countInput || !availableCount) return;
+
+  countInput.max = 30;
+  if (!getSelectedDisciplines().length) {
+    availableCount.textContent = "Select at least one discipline";
+    return;
+  }
+  const mix = mixSelect ? mixSelect.value : "all-new";
+  if (mix === "all-new") {
+    availableCount.textContent = "Gemini will generate all new questions for this session";
+  } else {
+    availableCount.textContent = queue.length
+      ? `${queue.length} bank questions available to mix with new Gemini questions`
+      : "No matching bank questions yet — Gemini will generate all new questions";
+  }
+}
+
 function resetQueueAndRender() {
   buildQueue();
   if (isSessionView) {
     if (sessionQuestionIds.length) {
       const questionsById = new Map(questions.map(question => [question.id, question]));
-      const discipline = document.getElementById("filter-discipline").value;
-      const science = document.getElementById("filter-science").value;
       queue = sessionQuestionIds
         .map(id => questionsById.get(id))
-        .filter(question => question &&
-          (discipline === "ALL" || question.discipline === discipline) &&
-          (science === "ALL" || question.science === science) &&
-          (studyMode !== "incorrect" ||
-            (progress[question.id] && progress[question.id].attempts > 0 &&
-              progress[question.id].correct / progress[question.id].attempts < 0.7)))
+        .filter(Boolean)
         .slice(0, sessionQuestionLimit);
     } else {
       queue = queue.slice(0, sessionQuestionLimit);
@@ -1480,44 +1669,81 @@ function resetQueueAndRender() {
   queue = randomizeAnswerPositions(queue);
   queue.forEach(shuffleOptions);
   updateStats();
-  const countInput = document.getElementById("session-question-count");
-  const availableCount = document.getElementById("matching-question-count");
-  countInput.max = Math.max(1, queue.length);
-  availableCount.textContent = queue.length
-    ? `${queue.length} matching questions available`
-    : "No questions match these filters";
+  updateSessionAvailability();
   renderCurrentQuestion();
 }
 
-function startQuestionSession() {
+async function startQuestionSession() {
   const countInput = document.getElementById("session-question-count");
   const requestedCount = Number.parseInt(countInput.value, 10);
-  if (!Number.isInteger(requestedCount) || requestedCount < 1) {
+  if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 30) {
     countInput.focus();
     countInput.reportValidity();
     return;
   }
 
+  const selectedDiscs = getSelectedDisciplines();
+  if (!selectedDiscs.length) {
+    alert("Please select at least one discipline.");
+    return;
+  }
+  const sciFilter = document.getElementById("filter-science").value;
+  const mix = document.getElementById("session-question-mix").value;
+
   buildQueue();
-  if (!queue.length) {
-    alert("No questions match these filters. Adjust the filters or choose Practice Pool.");
+  let selectedRepeats = [];
+  if (mix === "mixed" && queue.length) {
+    const attempted = shuffleInPlace(queue.filter(q => (progress[q.id]?.attempts || 0) > 0));
+    const unattempted = shuffleInPlace(queue.filter(q => (progress[q.id]?.attempts || 0) === 0));
+    const existingPool = [...attempted, ...unattempted];
+    const targetRepeats = Math.floor(requestedCount / 2);
+    selectedRepeats = existingPool.slice(0, Math.min(targetRepeats, existingPool.length));
+  }
+
+  const newCount = requestedCount - selectedRepeats.length;
+  let generatedQuestions = [];
+
+  if (newCount > 0) {
+    if (!getGeminiKey()) {
+      alert("Add your free Google AI Studio API key in 'gemini api settings' on the home page to generate new questions.");
+      return;
+    }
+
+    const startBtn = document.getElementById("start-session-btn");
+    const originalHTML = startBtn ? startBtn.innerHTML : "";
+    if (startBtn) {
+      startBtn.disabled = true;
+      startBtn.textContent = `Generating ${newCount} new question${newCount === 1 ? "" : "s"}...`;
+    }
+
+    try {
+      generatedQuestions = await generateGeminiMCQsBatch(newCount, selectedDiscs, sciFilter);
+    } catch (err) {
+      alert("Could not generate new questions: " + err.message);
+      if (startBtn) {
+        startBtn.disabled = false;
+        startBtn.innerHTML = originalHTML;
+      }
+      return;
+    }
+  }
+
+  const sessionQuestions = shuffleInPlace([...selectedRepeats, ...generatedQuestions]);
+  if (!sessionQuestions.length) {
+    alert("No questions available for this session.");
     return;
   }
 
-  const count = Math.min(requestedCount, queue.length);
-  for (let i = queue.length - 1; i > 0; i--) {
-    const swapIndex = Math.floor(Math.random() * (i + 1));
-    [queue[i], queue[swapIndex]] = [queue[swapIndex], queue[i]];
-  }
-  const sessionQuestionIds = queue.slice(0, count).map(question => question.id);
+  const ids = sessionQuestions.map(question => question.id);
   const params = new URLSearchParams({
     session: "1",
-    discipline: document.getElementById("filter-discipline").value,
-    science: document.getElementById("filter-science").value,
+    discipline: isAllDisciplinesSelected(selectedDiscs) ? "ALL" : selectedDiscs.join("|"),
+    science: sciFilter,
     mode: studyMode,
+    mix,
     recall: document.getElementById("toggle-recall").checked ? "1" : "0",
-    count: String(count),
-    ids: sessionQuestionIds.join(",")
+    count: String(ids.length),
+    ids: ids.join(",")
   });
   window.location.href = `${window.location.pathname}?${params.toString()}`;
 }
@@ -1692,11 +1918,6 @@ const GEMINI_SCIENCES = ["Anatomy & Physiology", "Pathology & Pathophysiology", 
 function getGeminiKey() {
   return (localStorage.getItem("racp_gemini_api_key") || localStorage.getItem("gemini_api_key") || "").trim();
 }
-function setGeminiKey(val) {
-  localStorage.setItem("racp_gemini_api_key", val);
-  localStorage.setItem("gemini_api_key", val);
-}
-
 async function sendGeminiQuestion() {
   const input = document.getElementById("gemini-question-input");
   const userQ = input.value.trim();
@@ -1751,40 +1972,31 @@ function copyAndOpenGeminiWeb() {
   });
 }
 
-function openGeminiKeyModal() {
-  document.getElementById("gemini-api-key-input").value = getGeminiKey();
-  document.getElementById("gemini-key-modal").classList.add("open");
-}
-function closeGeminiKeyModal() {
-  document.getElementById("gemini-key-modal").classList.remove("open");
-}
-function saveGeminiKey() {
-  const val = document.getElementById("gemini-api-key-input").value.trim();
-  if (val) setGeminiKey(val);
-  closeGeminiKeyModal();
-}
-function clearGeminiKey() {
-  localStorage.removeItem("racp_gemini_api_key");
-  localStorage.removeItem("gemini_api_key");
-  document.getElementById("gemini-api-key-input").value = "";
-  closeGeminiKeyModal();
-}
-
-// Endless Generator: appends 5 new RACP-aligned MCQs (written by Gemini) to the running question bank
-async function generateGeminiMCQs() {
+async function generateGeminiMCQsBatch(totalCount, selectedDiscs, sciFilter) {
   const apiKey = getGeminiKey();
   if (!apiKey) {
-    openGeminiKeyModal();
-    alert("Add your free Google AI Studio API key first, then click '+ Generate 5 MCQs with Gemini' again.");
-    return;
+    throw new Error("No Gemini API key saved. Add one in 'gemini api settings' on the home page.");
   }
-  const btn = document.getElementById("gen-mcq-btn");
-  const originalLabel = btn ? btn.textContent : "";
-  if (btn) { btn.disabled = true; btn.textContent = "Gemini is writing 5 MCQs..."; }
 
-  const existingStems = questions.slice(0, 40).map(q => q.stem.slice(0, 60)).join(" | ");
+  const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+  const created = [];
+  const seenStems = questions.slice(-50).map(q => q.stem.slice(0, 60));
+  const allowedDiscs = Array.isArray(selectedDiscs) && selectedDiscs.length ? selectedDiscs : DISCIPLINES;
+  const allDiscs = allowedDiscs.length === DISCIPLINES.length;
 
-  try {
+  let remaining = totalCount;
+  let batchIndex = 0;
+  while (remaining > 0) {
+    const batchSize = Math.min(remaining, 10);
+    const disciplineRule = allDiscs
+      ? `Discipline must be one of: ${JSON.stringify(DISCIPLINES)}.`
+      : allowedDiscs.length === 1
+        ? `Discipline MUST be exactly "${allowedDiscs[0]}".`
+        : `Discipline MUST be one of these selected disciplines: ${JSON.stringify(allowedDiscs)}.`;
+    const scienceRule = sciFilter && sciFilter !== "ALL"
+      ? `Foundation science MUST be exactly "${sciFilter}".`
+      : `Foundation science must be one of: ${JSON.stringify(GEMINI_SCIENCES)}.`;
+
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
@@ -1794,7 +2006,7 @@ async function generateGeminiMCQs() {
           contents: [{
             role: "user",
             parts: [{
-              text: `Generate 5 brand-new single-best-answer multiple choice questions for the RACP Basic Training (Adult Internal Medicine) written examination. Each question must be a clinical vignette with a lead-in question, four plausible options, one clearly best answer, and a concise teaching rationale referencing Australian guidelines or trial evidence where relevant. Discipline must be one of: ${JSON.stringify(DISCIPLINES)}. Foundation science must be one of: ${JSON.stringify(GEMINI_SCIENCES)}. Do not repeat or closely resemble these existing questions: ${existingStems}. Return ONLY a valid JSON array of 5 objects with keys: "discipline" (string), "science" (string), "stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3, index of the correct option), "rationale" (string).`
+              text: `Generate ${batchSize} brand-new single-best-answer multiple choice question${batchSize === 1 ? "" : "s"} for the RACP Basic Training (Adult Internal Medicine) written examination. Each question must be a clinical vignette with a lead-in question, four plausible options, one clearly best answer, and a concise teaching rationale referencing Australian guidelines or trial evidence where relevant. ${disciplineRule} ${scienceRule} Do not repeat or closely resemble these existing questions: ${seenStems.slice(-50).join(" | ")}. Return ONLY a valid JSON array of ${batchSize} objects with keys: "discipline" (string), "science" (string), "stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3, index of the correct option), "rationale" (string).`
             }]
           }],
           generationConfig: { responseMimeType: "application/json" }
@@ -1808,39 +2020,46 @@ async function generateGeminiMCQs() {
     const newItems = JSON.parse(rawText);
     if (!Array.isArray(newItems) || !newItems.length) throw new Error("Gemini returned no questions.");
 
-    const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
-    let added = 0;
     newItems.forEach((item, idx) => {
+      if (created.length >= totalCount) return;
       if (!item || typeof item.stem !== "string" || !item.stem.trim()) return;
       if (!Array.isArray(item.options) || item.options.length !== 4) return;
       if (item.options.some(o => typeof o !== "string" || !o.trim())) return;
       const answer = Number.isInteger(item.answer) && item.answer >= 0 && item.answer <= 3
         ? item.answer
         : parseInt(item.answer, 10);
-      if (!Number.isInteger(answer)) return;
-      savedCustom.push({
-        id: "gemini-" + Date.now() + "-" + idx,
-        discipline: DISCIPLINES.includes(item.discipline) ? item.discipline : "General Medicine",
-        science: GEMINI_SCIENCES.includes(item.science) ? item.science : "Clinical Reasoning & Diagnostics",
+      if (!Number.isInteger(answer) || answer < 0 || answer > 3) return;
+
+      const resolvedDiscipline = allowedDiscs.length === 1
+        ? allowedDiscs[0]
+        : (allowedDiscs.includes(item.discipline) ? item.discipline : allowedDiscs[idx % allowedDiscs.length]);
+
+      const entry = {
+        id: "gemini-" + Date.now() + "-" + batchIndex + "-" + idx,
+        discipline: resolvedDiscipline,
+        science: sciFilter && sciFilter !== "ALL"
+          ? sciFilter
+          : (GEMINI_SCIENCES.includes(item.science) ? item.science : "Clinical Reasoning & Diagnostics"),
         stem: item.stem.trim(),
         options: item.options.map(o => o.trim()),
         answer,
         rationale: (typeof item.rationale === "string" && item.rationale.trim()) || "Gemini-generated RACP MCQ."
-      });
-      added++;
+      };
+      savedCustom.push(entry);
+      created.push(entry);
+      seenStems.push(entry.stem.slice(0, 60));
     });
-    if (!added) throw new Error("Gemini returned malformed questions; nothing was saved.");
 
-    localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
-    loadState();
-    updateStats();
-    resetQueueAndRender();
-    alert(`Added ${added} Gemini-generated MCQs to your running question bank! They are saved on this device and can be practised like any other question.`);
-  } catch (err) {
-    alert("Could not generate questions: " + err.message);
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = originalLabel; }
+    remaining -= batchSize;
+    batchIndex++;
   }
+
+  if (!created.length) throw new Error("Gemini returned malformed questions; nothing was saved.");
+
+  localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
+  loadState();
+  updateStats();
+  return created;
 }
 
 function nextQuestion() {
