@@ -65,6 +65,56 @@
         @media (max-width: 600px) {
             header { padding-top: 40px; }
         }
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 50;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 14px;
+            max-width: 520px;
+            width: 100%;
+            padding: 24px 28px;
+            box-sizing: border-box;
+        }
+        .modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .modal h2 { margin: 0; color: #2c3e50; }
+        .modal p { font-size: 0.9rem; color: #5d6d7e; margin-top: 0; }
+        .modal label { display: block; font-weight: 700; margin-bottom: 6px; }
+        .modal input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 10px;
+            border: 1px solid #c4e3d0;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            margin-top: 12px;
+        }
+        .modal button {
+            border: none;
+            border-radius: 5px;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .key-status { font-size: 0.85rem; color: #3f7b5b; margin-top: 8px; min-height: 1em; }
     </style>
     <style>
         :root {
@@ -111,9 +161,56 @@
                 <li><a href="bpt.html">mcq</a></li>
                 <li><a href="knowledge-guides.html">knowledge guides</a></li>
                 <li><a href="writingtools.html">writing tools</a></li>
+                <li><a href="#" role="button" onclick="openGeminiKeyModal(); return false;">gemini api settings</a></li>
             </ul>
         </nav>
     </header>
-    
+
+    <div class="modal-backdrop" id="gemini-key-modal" onclick="if (event.target === this) closeGeminiKeyModal()">
+        <div class="modal" role="dialog" aria-labelledby="gemini-key-title">
+            <div class="modal-head">
+                <h2 id="gemini-key-title">Gemini API Settings</h2>
+                <button class="btn-white" type="button" aria-label="Close" onclick="closeGeminiKeyModal()">&#10005;</button>
+            </div>
+            <p>Enter a free <strong>Google AI Studio API key</strong> to use Gemini across all pages. Your key is stored locally in your browser only.</p>
+            <label for="gemini-api-key-input">Gemini API Key (AIza...)</label>
+            <input type="password" id="gemini-api-key-input" placeholder="Paste your Google AI Studio API key here...">
+            <div class="key-status" id="gemini-key-status" aria-live="polite"></div>
+            <div class="modal-actions">
+                <button class="btn-white" type="button" onclick="clearGeminiKey()">Remove Key</button>
+                <button type="button" onclick="saveGeminiKey()">Save Key</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GEMINI_KEY = "gemini_api_key";
+        function getGeminiKey() {
+            return localStorage.getItem(GEMINI_KEY) || localStorage.getItem("racp_gemini_api_key") || "";
+        }
+        function openGeminiKeyModal() {
+            document.getElementById("gemini-api-key-input").value = getGeminiKey();
+            document.getElementById("gemini-key-status").textContent = getGeminiKey() ? "A key is currently saved." : "";
+            document.getElementById("gemini-key-modal").classList.add("open");
+        }
+        function closeGeminiKeyModal() {
+            document.getElementById("gemini-key-modal").classList.remove("open");
+        }
+        function saveGeminiKey() {
+            const val = document.getElementById("gemini-api-key-input").value.trim();
+            if (!val) return clearGeminiKey();
+            localStorage.setItem(GEMINI_KEY, val);
+            localStorage.removeItem("racp_gemini_api_key");
+            closeGeminiKeyModal();
+        }
+        function clearGeminiKey() {
+            localStorage.removeItem(GEMINI_KEY);
+            localStorage.removeItem("racp_gemini_api_key");
+            document.getElementById("gemini-api-key-input").value = "";
+            closeGeminiKeyModal();
+        }
+        document.addEventListener("keydown", e => { if (e.key === "Escape") closeGeminiKeyModal(); });
+    </script>
+
 </body>
 </html>
