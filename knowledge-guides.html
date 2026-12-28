@@ -23,11 +23,11 @@
       color:#333;
       background:#fff;
     }
-    h1 { margin:0; color:var(--ink); }
+    h1 { margin:0; color:var(--ink); font-size:1.35rem; }
     h2 { margin:0; color:var(--ink); }
     .header {
       background:var(--green);
-      padding:24px 28px;
+      padding:14px 20px;
       border-radius:8px;
       box-shadow:0 2px 5px rgba(0,0,0,.1);
       margin-bottom:18px;
@@ -120,6 +120,25 @@
     .guide-card button:hover { background:var(--pink-dark) !important; }
     .guide-card button strong { font-size:0.95rem; }
     .guide-card button span { color:var(--muted); font-size:0.76rem; white-space:nowrap; }
+    .curriculum-theme[data-theme="2.3"] .theme-guides {
+      grid-template-columns:1fr;
+      gap:10px;
+    }
+    .curriculum-theme[data-theme="2.3"] .guide-card {
+      border:1px solid #bae6fd;
+      border-left:4px solid #38bdf8;
+      border-radius:0;
+    }
+    .curriculum-theme[data-theme="2.3"] .guide-card button {
+      background:#e8f4fd !important;
+      color:var(--ink) !important;
+      min-height:0;
+      padding:11px 14px;
+      border-radius:0;
+    }
+    .curriculum-theme[data-theme="2.3"] .guide-card button:hover {
+      background:#d6ecfc !important;
+    }
     .guide-content {
       display:none;
       padding:10px 18px 14px;
@@ -214,7 +233,7 @@
     .guide-section ul ul li::before { content:""; position:absolute; left:-20px; top:0.62em; width:4px; height:4px; border-radius:50%; background:#222; }
     @media (max-width:600px) {
       body { margin:70px auto; padding:0 18px; }
-      .header { padding:20px 18px; }
+      .header { padding:14px 16px; }
     }
   </style>
 </head>

@@ -73,13 +73,13 @@
     justify-content: space-between;
     gap: 16px;
     background: var(--blue);
-    padding: 24px 28px;
+    padding: 12px 20px;
     border-radius: 8px;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
     margin-bottom: 18px;
   }
-  .page-header h1 { margin: 0; color: var(--ink); }
-  .page-header img { display: block; width: 90px; height: auto; flex: 0 0 auto; }
+  .page-header h1 { margin: 0; color: var(--ink); font-size: 1.35rem; }
+  .page-header img { display: block; width: 64px; height: auto; flex: 0 0 auto; }
 
   /* Buttons */
   .btn {
@@ -603,7 +603,7 @@
 <div class="container no-print">
 
   <header class="page-header">
-    <h1>questions</h1>
+    <h1 id="page-title">questions</h1>
     <img src="WAAHHH.gif" alt="" aria-hidden="true">
   </header>
 
@@ -641,7 +641,7 @@
         </div>
       </div>
 
-      <div class="control-group">
+      <div class="control-group" id="filter-science-group">
         <label for="filter-science">Filter by Foundation Science</label>
         <select id="filter-science" onchange="resetQueueAndRender()">
           <option value="ALL">All Foundational Sciences</option>
@@ -677,6 +677,7 @@
     <div class="utility-actions">
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">Export Progress PDF</button>
+      <button class="btn btn-white" id="delete-deck-btn" style="display:none;color:#b91c1c !important;" onclick="deleteCurrentDeck()">Delete Deck</button>
     </div>
   </div>
 
@@ -759,12 +760,12 @@
       <button class="btn btn-white" onclick="closeModal()">&#10005;</button>
     </div>
     <div class="form-grid">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div id="new-meta-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <div>
           <label>Discipline</label>
           <select id="new-disc"></select>
         </div>
-        <div>
+        <div id="new-sci-group">
           <label>Foundation Science</label>
           <select id="new-sci">
             <option value="Anatomy & Physiology">Anatomy &amp; Physiology</option>
@@ -1320,10 +1321,101 @@ let answeredCurrent = false;
 let geminiHistory = [];
 const sessionParams = new URLSearchParams(window.location.search);
 const isSessionView = sessionParams.get("session") === "1";
+const deckIdParam = (sessionParams.get("deck") || "").trim();
+let activeDeck = null;
 let sessionQuestionLimit = 0;
 let sessionQuestionIds = [];
 
+function loadActiveDeck() {
+  if (!deckIdParam) {
+    activeDeck = null;
+    return null;
+  }
+  try {
+    const decks = JSON.parse(localStorage.getItem("custom_mcq_decks") || "[]");
+    activeDeck = decks.find(d => d && d.id === deckIdParam && !d.deleted) || null;
+  } catch (e) {
+    activeDeck = null;
+  }
+  return activeDeck;
+}
+
+function getActiveDisciplines() {
+  return activeDeck && Array.isArray(activeDeck.disciplines) && activeDeck.disciplines.length
+    ? activeDeck.disciplines
+    : DISCIPLINES;
+}
+
+function getActiveSciences() {
+  if (!activeDeck) return GEMINI_SCIENCES;
+  return Array.isArray(activeDeck.subcategories) ? activeDeck.subcategories.filter(Boolean) : [];
+}
+
+function getDeckHomeUrl() {
+  return activeDeck
+    ? `${window.location.pathname}?deck=${encodeURIComponent(activeDeck.id)}`
+    : window.location.pathname;
+}
+
+function applyDeckChrome() {
+  const titleEl = document.getElementById("page-title");
+  const deleteBtn = document.getElementById("delete-deck-btn");
+  const sciFilterGroup = document.getElementById("filter-science-group");
+  const sciSelect = document.getElementById("filter-science");
+  const newSciGroup = document.getElementById("new-sci-group");
+  const newSciSelect = document.getElementById("new-sci");
+  const newMetaGrid = document.getElementById("new-meta-grid");
+
+  if (activeDeck) {
+    document.title = `${activeDeck.name} — MCQ Question Bank`;
+    if (titleEl) titleEl.textContent = activeDeck.name;
+    if (deleteBtn) deleteBtn.style.display = "inline-flex";
+
+    const subcats = getActiveSciences();
+    if (subcats.length) {
+      if (sciFilterGroup) sciFilterGroup.style.display = "";
+      if (newSciGroup) newSciGroup.style.display = "";
+      if (newMetaGrid) newMetaGrid.style.gridTemplateColumns = "1fr 1fr";
+      if (sciSelect) {
+        sciSelect.innerHTML = '<option value="ALL">All Categories</option>';
+        subcats.forEach(s => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          sciSelect.appendChild(opt);
+        });
+      }
+      if (newSciSelect) {
+        newSciSelect.innerHTML = "";
+        subcats.forEach(s => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          newSciSelect.appendChild(opt);
+        });
+      }
+    } else {
+      if (sciFilterGroup) sciFilterGroup.style.display = "none";
+      if (newSciGroup) newSciGroup.style.display = "none";
+      if (newMetaGrid) newMetaGrid.style.gridTemplateColumns = "1fr";
+      if (sciSelect) sciSelect.value = "ALL";
+    }
+  } else {
+    document.title = "RACP Basic Training MCQ Question Bank";
+    if (titleEl) titleEl.textContent = "questions";
+    if (deleteBtn) deleteBtn.style.display = "none";
+  }
+}
+
 function loadState() {
+  loadActiveDeck();
+  applyDeckChrome();
+  if (activeDeck) {
+    const allDeckMCQs = JSON.parse(localStorage.getItem("custom_deck_mcqs") || "[]");
+    questions = allDeckMCQs.filter(q => q && q.deckId === activeDeck.id);
+    progress = JSON.parse(localStorage.getItem("custom_deck_progress") || "{}");
+    return;
+  }
   const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
   questions = [...DEFAULT_QUESTIONS, ...savedCustom];
   progress = JSON.parse(localStorage.getItem("racp_srs_progress") || "{}");
@@ -1341,6 +1433,10 @@ function loadState() {
 }
 
 function saveState() {
+  if (activeDeck) {
+    localStorage.setItem("custom_deck_progress", JSON.stringify(progress));
+    return;
+  }
   localStorage.setItem("racp_srs_progress", JSON.stringify(progress));
 }
 
@@ -1365,20 +1461,21 @@ function getSelectedDisciplines() {
 }
 
 function isAllDisciplinesSelected(selected = getSelectedDisciplines()) {
-  return selected.length === DISCIPLINES.length;
+  return selected.length === getActiveDisciplines().length;
 }
 
 function updateDisciplineLabel() {
+  const activeDiscs = getActiveDisciplines();
   const selected = getSelectedDisciplines();
   const allBox = document.getElementById("disc-all-checkbox");
   const labelEl = document.getElementById("filter-discipline-label");
   const trigger = document.getElementById("filter-discipline");
   if (allBox) {
-    allBox.checked = selected.length === DISCIPLINES.length;
-    allBox.indeterminate = selected.length > 0 && selected.length < DISCIPLINES.length;
+    allBox.checked = selected.length === activeDiscs.length;
+    allBox.indeterminate = selected.length > 0 && selected.length < activeDiscs.length;
   }
   if (!labelEl) return;
-  if (selected.length === DISCIPLINES.length) {
+  if (selected.length === activeDiscs.length) {
     labelEl.textContent = "All Disciplines";
     if (trigger) trigger.title = "All Disciplines";
   } else if (selected.length === 0) {
@@ -1436,6 +1533,9 @@ document.addEventListener("keydown", e => {
 function populateDropdowns() {
   const discList = document.getElementById("discipline-dropdown-list");
   const newDisc = document.getElementById("new-disc");
+  const activeDiscs = getActiveDisciplines();
+  discList.innerHTML = "";
+  newDisc.innerHTML = "";
 
   const allLabel = document.createElement("label");
   allLabel.className = "discipline-option all-option";
@@ -1448,7 +1548,7 @@ function populateDropdowns() {
   allLabel.appendChild(document.createTextNode("All Disciplines"));
   discList.appendChild(allLabel);
 
-  DISCIPLINES.forEach(d => {
+  activeDiscs.forEach(d => {
     const itemLabel = document.createElement("label");
     itemLabel.className = "discipline-option";
     const cb = document.createElement("input");
@@ -1476,8 +1576,9 @@ function configureSessionView() {
   const discipline = sessionParams.get("discipline");
   const science = sessionParams.get("science");
   const scienceFilter = document.getElementById("filter-science");
+  const activeDiscs = getActiveDisciplines();
   if (discipline && discipline !== "ALL") {
-    const parsed = discipline.split("|").filter(d => DISCIPLINES.includes(d));
+    const parsed = discipline.split("|").filter(d => activeDiscs.includes(d));
     if (parsed.length) setSelectedDisciplines(parsed);
   }
   if (Array.from(scienceFilter.options).some(option => option.value === science)) {
@@ -1503,10 +1604,11 @@ function shuffleOptions(question) {
 function buildQueue() {
   const selectedDiscs = getSelectedDisciplines();
   const allDiscs = isAllDisciplinesSelected(selectedDiscs);
-  const sciFilter = document.getElementById("filter-science").value;
+  const hasSciences = getActiveSciences().length > 0;
+  const sciFilter = hasSciences ? document.getElementById("filter-science").value : "ALL";
   let filtered = selectedDiscs.length === 0 ? [] : questions.filter(q => {
     if (!allDiscs && !selectedDiscs.includes(q.discipline)) return false;
-    if (sciFilter !== "ALL" && q.science !== sciFilter) return false;
+    if (hasSciences && sciFilter !== "ALL" && q.science !== sciFilter) return false;
     return true;
   });
 
@@ -1661,11 +1763,12 @@ async function startQuestionSession() {
   const params = new URLSearchParams({
     session: "1",
     discipline: isAllDisciplinesSelected(selectedDiscs) ? "ALL" : selectedDiscs.join("|"),
-    science: sciFilter,
+    science: getActiveSciences().length ? sciFilter : "ALL",
     mix,
     count: String(ids.length),
     ids: ids.join(",")
   });
+  if (activeDeck) params.set("deck", activeDeck.id);
   window.location.href = `${window.location.pathname}?${params.toString()}`;
 }
 
@@ -1706,7 +1809,7 @@ function renderCurrentQuestion() {
   container.innerHTML = `
     <div class="q-meta">
       <span class="tag tag-disc">${q.discipline}</span>
-      <span class="tag tag-sci">${q.science}</span>
+      ${q.science ? `<span class="tag tag-sci">${q.science}</span>` : ""}
       <span class="tag">Question ${currentIndex + 1} of ${queue.length}</span>
     </div>
 
@@ -1790,10 +1893,14 @@ function buildQuestionContextPrompt(userFollowUp) {
     : "Not recorded";
   const correctChoice = `${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}`;
 
-  return `You are an expert RACP Basic Training (Adult Internal Medicine) medical educator in Australia/New Zealand. Answer concisely, accurately, and using Australian/NZ clinical guidelines (eTG, RACP Knowledge Guides) where relevant.
+  const roleIntro = activeDeck
+    ? `You are an expert educator for "${activeDeck.name}". Answer concisely and accurately based on the syllabus below.\nSyllabus Context: ${activeDeck.syllabusSummary}`
+    : `You are an expert RACP Basic Training (Adult Internal Medicine) medical educator in Australia/New Zealand. Answer concisely, accurately, and using Australian/NZ clinical guidelines (eTG, RACP Knowledge Guides) where relevant.`;
+
+  return `${roleIntro}
 
 MCQ Context:
-- Discipline: ${q.discipline} (${q.science})
+- Topic/Discipline: ${q.discipline}${q.science ? ` (${q.science})` : ""}
 - Question Stem: ${q.stem}
 - Options:
   A. ${q.options[0]}
@@ -1872,7 +1979,10 @@ async function sendGeminiQuestion() {
 
 function copyAndOpenGeminiWeb() {
   const inputVal = document.getElementById("gemini-question-input").value.trim();
-  const questionText = inputVal || "Can you explain this RACP MCQ in more detail, including why the distractors are incorrect and any key Australian clinical guideline nuances?";
+  const defaultPrompt = activeDeck
+    ? `Can you explain this ${activeDeck.name} MCQ in more detail, including why the distractors are incorrect?`
+    : "Can you explain this RACP MCQ in more detail, including why the distractors are incorrect and any key Australian clinical guideline nuances?";
+  const questionText = inputVal || defaultPrompt;
   const fullPrompt = buildQuestionContextPrompt(questionText);
 
   navigator.clipboard.writeText(fullPrompt).then(() => {
@@ -1888,24 +1998,34 @@ async function generateGeminiMCQsBatch(totalCount, selectedDiscs, sciFilter) {
     throw new Error("No Gemini API key saved. Add one in 'gemini api settings' on the home page.");
   }
 
-  const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+  const storageKey = activeDeck ? "custom_deck_mcqs" : "racp_custom_mcqs";
+  const savedCustom = JSON.parse(localStorage.getItem(storageKey) || "[]");
   const created = [];
   const seenStems = questions.slice(-50).map(q => q.stem.slice(0, 60));
-  const allowedDiscs = Array.isArray(selectedDiscs) && selectedDiscs.length ? selectedDiscs : DISCIPLINES;
-  const allDiscs = allowedDiscs.length === DISCIPLINES.length;
+  const activeDiscs = getActiveDisciplines();
+  const activeSciences = getActiveSciences();
+  const allowedDiscs = Array.isArray(selectedDiscs) && selectedDiscs.length ? selectedDiscs : activeDiscs;
+  const allDiscs = allowedDiscs.length === activeDiscs.length;
 
   let remaining = totalCount;
   let batchIndex = 0;
   while (remaining > 0) {
     const batchSize = Math.min(remaining, 10);
     const disciplineRule = allDiscs
-      ? `Discipline must be one of: ${JSON.stringify(DISCIPLINES)}.`
+      ? `Discipline must be one of: ${JSON.stringify(activeDiscs)}.`
       : allowedDiscs.length === 1
         ? `Discipline MUST be exactly "${allowedDiscs[0]}".`
         : `Discipline MUST be one of these selected disciplines: ${JSON.stringify(allowedDiscs)}.`;
-    const scienceRule = sciFilter && sciFilter !== "ALL"
-      ? `Foundation science MUST be exactly "${sciFilter}".`
-      : `Foundation science must be one of: ${JSON.stringify(GEMINI_SCIENCES)}.`;
+
+    const scienceRule = activeSciences.length === 0
+      ? `Set "science" to an empty string "".`
+      : (sciFilter && sciFilter !== "ALL"
+        ? `Category ("science") MUST be exactly "${sciFilter}".`
+        : `Category ("science") must be one of: ${JSON.stringify(activeSciences)}.`);
+
+    const promptText = activeDeck
+      ? `Generate ${batchSize} brand-new, high-yield single-best-answer multiple choice question${batchSize === 1 ? "" : "s"} tailored strictly to the "${activeDeck.name}" syllabus below.\nSyllabus summary: ${activeDeck.syllabusSummary}\nEach question must have a clear question stem (or realistic vignette/scenario where appropriate), four plausible options, one clearly best answer, and a concise teaching rationale. ${disciplineRule} ${scienceRule} Do not repeat or closely resemble these existing questions: ${seenStems.slice(-50).join(" | ")}. Return ONLY a valid JSON array of ${batchSize} objects with keys: "discipline" (string), "science" (string), "stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3, index of the correct option), "rationale" (string).`
+      : `Generate ${batchSize} brand-new single-best-answer multiple choice question${batchSize === 1 ? "" : "s"} for the RACP Basic Training (Adult Internal Medicine) written examination. Each question must be a clinical vignette with a lead-in question, four plausible options, one clearly best answer, and a concise teaching rationale referencing Australian guidelines or trial evidence where relevant. ${disciplineRule} ${scienceRule} Do not repeat or closely resemble these existing questions: ${seenStems.slice(-50).join(" | ")}. Return ONLY a valid JSON array of ${batchSize} objects with keys: "discipline" (string), "science" (string), "stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3, index of the correct option), "rationale" (string).`;
 
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -1915,9 +2035,7 @@ async function generateGeminiMCQsBatch(totalCount, selectedDiscs, sciFilter) {
         body: JSON.stringify({
           contents: [{
             role: "user",
-            parts: [{
-              text: `Generate ${batchSize} brand-new single-best-answer multiple choice question${batchSize === 1 ? "" : "s"} for the RACP Basic Training (Adult Internal Medicine) written examination. Each question must be a clinical vignette with a lead-in question, four plausible options, one clearly best answer, and a concise teaching rationale referencing Australian guidelines or trial evidence where relevant. ${disciplineRule} ${scienceRule} Do not repeat or closely resemble these existing questions: ${seenStems.slice(-50).join(" | ")}. Return ONLY a valid JSON array of ${batchSize} objects with keys: "discipline" (string), "science" (string), "stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3, index of the correct option), "rationale" (string).`
-            }]
+            parts: [{ text: promptText }]
           }],
           generationConfig: { responseMimeType: "application/json" }
         })
@@ -1944,16 +2062,21 @@ async function generateGeminiMCQsBatch(totalCount, selectedDiscs, sciFilter) {
         ? allowedDiscs[0]
         : (allowedDiscs.includes(item.discipline) ? item.discipline : allowedDiscs[idx % allowedDiscs.length]);
 
-      const entry = {
-        id: "gemini-" + Date.now() + "-" + batchIndex + "-" + idx,
-        discipline: resolvedDiscipline,
-        science: sciFilter && sciFilter !== "ALL"
+      const resolvedScience = activeSciences.length === 0
+        ? ""
+        : (sciFilter && sciFilter !== "ALL"
           ? sciFilter
-          : (GEMINI_SCIENCES.includes(item.science) ? item.science : "Clinical Reasoning & Diagnostics"),
+          : (activeSciences.includes(item.science) ? item.science : activeSciences[0]));
+
+      const entry = {
+        id: (activeDeck ? activeDeck.id + "-gemini-" : "gemini-") + Date.now() + "-" + batchIndex + "-" + idx,
+        ...(activeDeck ? { deckId: activeDeck.id } : {}),
+        discipline: resolvedDiscipline,
+        science: resolvedScience,
         stem: item.stem.trim(),
         options: item.options.map(o => o.trim()),
         answer,
-        rationale: (typeof item.rationale === "string" && item.rationale.trim()) || "Gemini-generated RACP MCQ."
+        rationale: (typeof item.rationale === "string" && item.rationale.trim()) || "Gemini-generated MCQ."
       };
       savedCustom.push(entry);
       created.push(entry);
@@ -1961,7 +2084,7 @@ async function generateGeminiMCQsBatch(totalCount, selectedDiscs, sciFilter) {
     });
 
     if (created.length) {
-      localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
+      localStorage.setItem(storageKey, JSON.stringify(savedCustom));
       loadState();
       updateStats();
     }
@@ -1986,7 +2109,7 @@ function nextQuestion() {
       <div style="text-align:center;padding:32px 12px;">
         <h2>Session complete</h2>
         <p style="color:var(--muted);">You completed ${queue.length} questions.</p>
-        <a class="btn btn-pink" href="bpt.html">more questions</a>
+        <a class="btn btn-pink" href="${getDeckHomeUrl()}">more questions</a>
       </div>
     `;
   } else {
@@ -1995,7 +2118,7 @@ function nextQuestion() {
 }
 
 function endQuiz() {
-  window.location.href = window.location.pathname;
+  window.location.href = getDeckHomeUrl();
 }
 
 let calculatorValue = "0";
@@ -2121,21 +2244,36 @@ function saveCustomMCQ() {
     alert("Please complete the question stem and all four options.");
     return;
   }
+  const hasSciences = getActiveSciences().length > 0;
   const newItem = {
-    id: "custom-" + Date.now(),
+    id: (activeDeck ? activeDeck.id + "-custom-" : "custom-") + Date.now(),
+    ...(activeDeck ? { deckId: activeDeck.id } : {}),
     discipline: document.getElementById("new-disc").value,
-    science: document.getElementById("new-sci").value,
+    science: hasSciences ? document.getElementById("new-sci").value : "",
     stem,
     options: opts,
     answer: parseInt(document.getElementById("new-ans").value, 10),
-    rationale: document.getElementById("new-rat").value.trim() || "Custom RACP syllabus entry."
+    rationale: document.getElementById("new-rat").value.trim() || "Custom syllabus entry."
   };
-  const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+  const storageKey = activeDeck ? "custom_deck_mcqs" : "racp_custom_mcqs";
+  const savedCustom = JSON.parse(localStorage.getItem(storageKey) || "[]");
   savedCustom.push(newItem);
-  localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
+  localStorage.setItem(storageKey, JSON.stringify(savedCustom));
   loadState();
   closeModal();
   resetQueueAndRender();
+}
+
+function deleteCurrentDeck() {
+  if (!activeDeck) return;
+  if (!confirm(`Delete the "${activeDeck.name}" deck and its saved questions?`)) return;
+  const decks = JSON.parse(localStorage.getItem("custom_mcq_decks") || "[]")
+    .filter(d => d && d.id !== activeDeck.id);
+  localStorage.setItem("custom_mcq_decks", JSON.stringify(decks));
+  const mcqs = JSON.parse(localStorage.getItem("custom_deck_mcqs") || "[]")
+    .filter(q => q && q.deckId !== activeDeck.id);
+  localStorage.setItem("custom_deck_mcqs", JSON.stringify(mcqs));
+  window.location.href = "index.html";
 }
 
 function exportProgressPDF() {
@@ -2154,7 +2292,7 @@ function exportProgressPDF() {
   });
   const acc = totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
 
-  const discRows = DISCIPLINES.map(d => {
+  const discRows = getActiveDisciplines().map(d => {
     const st = getDisciplineStats(d);
     if (st.attempts === 0) return "";
     return `
@@ -2176,23 +2314,24 @@ function exportProgressPDF() {
     return `
       <div class="print-item">
         <div style="font-size:0.738rem;color:#475569;margin-bottom:4px;">
-          <strong>#${i + 1} &bull; ${q.discipline}</strong> | ${q.science} |
+          <strong>#${i + 1} &bull; ${q.discipline}</strong>${q.science ? ` | ${q.science}` : ""} |
           <span class="${isCorrect ? "print-badge-ok" : "print-badge-err"}">${isCorrect ? "CORRECT" : "INCORRECT"}</span>
           (Attempts: ${p.attempts})
         </div>
         <div style="font-weight:600;margin-bottom:6px;">${q.stem}</div>
         ${p.lastNote ? `<div style="font-size:0.774rem;background:#f1f5f9;padding:6px 8px;margin-bottom:6px;"><strong>Your Active Recall Note:</strong> ${p.lastNote.replace(/</g, "&lt;")}</div>` : ""}
         <div style="font-size:0.792rem;"><strong>Your Selected Answer:</strong> ${userChoiceText}</div>
-        <div style="font-size:0.792rem;color:#15803d;"><strong>Correct RACP Answer:</strong> ${correctChoiceText}</div>
+        <div style="font-size:0.792rem;color:#15803d;"><strong>Correct Answer:</strong> ${correctChoiceText}</div>
         <div style="font-size:0.774rem;margin-top:6px;color:#334155;"><strong>Rationale:</strong> ${q.rationale}</div>
       </div>
     `;
   }).join("");
 
+  const reportTitle = activeDeck ? `${activeDeck.name} — MCQ Progress &amp; Review Report` : "RACP Basic Training — MCQ Progress &amp; Review Report";
   const reportEl = document.getElementById("print-report");
   reportEl.innerHTML = `
     <div class="print-header">
-      <h1 style="margin:0 0 4px;">RACP Basic Training — MCQ Progress &amp; Review Report</h1>
+      <h1 style="margin:0 0 4px;">${reportTitle}</h1>
       <div style="font-size:0.81rem;color:#475569;">Generated on ${new Date().toLocaleString()}</div>
     </div>
 
@@ -2234,9 +2373,10 @@ resetQueueAndRender();
 <script>
   if (window.StudySync) {
     StudySync.init({
-      keys: ["racp_srs_progress", "racp_custom_mcqs"],
+      keys: ["racp_srs_progress", "racp_custom_mcqs", "custom_mcq_decks", "custom_deck_mcqs", "custom_deck_progress"],
       onRemoteApplied: function () {
         loadState();
+        populateDropdowns();
         updateStats();
         if (!isSessionView) resetQueueAndRender();
       }

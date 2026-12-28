@@ -92,20 +92,25 @@
         }
         .modal h2 { margin: 0; color: #2c3e50; }
         .modal p { font-size: 0.9rem; color: #5d6d7e; margin-top: 0; }
-        .modal label { display: block; font-weight: 700; margin-bottom: 6px; }
-        .modal input {
+        .modal label { display: block; font-weight: 700; margin-bottom: 6px; margin-top: 10px; }
+        .modal label:first-of-type { margin-top: 0; }
+        .modal input, .modal textarea {
             width: 100%;
             box-sizing: border-box;
             padding: 8px 10px;
             border: 1px solid #c4e3d0;
             border-radius: 6px;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
+            font-family: inherit;
         }
+        .modal textarea { resize: vertical; min-height: 84px; }
+        .modal input[type="file"] { padding: 6px; background: #f8fcf9; cursor: pointer; }
+        .modal-hint { font-size: 0.8rem; color: #5d6d7e; margin: 4px 0 0; }
         .modal-actions {
             display: flex;
             gap: 8px;
             justify-content: flex-end;
-            margin-top: 12px;
+            margin-top: 14px;
         }
         .modal button {
             border: none;
@@ -114,6 +119,7 @@
             cursor: pointer;
             font-size: 0.9rem;
         }
+        .modal button:disabled { opacity: 0.6; cursor: not-allowed; }
         .key-status { font-size: 0.85rem; color: #3f7b5b; margin-top: 8px; min-height: 1em; }
     </style>
     <style>
@@ -157,14 +163,44 @@
         <img class="yawn-gif" src="Yawn.gif" alt="A bunny yawning">
         <h1>time for a generational lock in</h1>
         <nav aria-label="Study pages">
-            <ul>
+            <ul id="study-nav-list">
                 <li><a href="bpt.html">mcq</a></li>
                 <li><a href="knowledge-guides.html">knowledge guides</a></li>
                 <li><a href="writingtools.html">writing tools</a></li>
+                <li id="add-deck-nav-item"><a href="#" role="button" onclick="openNewDeckModal(); return false;">add new mcq deck</a></li>
                 <li><a href="#" role="button" onclick="openGeminiKeyModal(); return false;">gemini api settings</a></li>
             </ul>
         </nav>
     </header>
+
+    <div class="modal-backdrop" id="new-deck-modal" onclick="if (event.target === this) closeNewDeckModal()">
+        <div class="modal" role="dialog" aria-labelledby="new-deck-title">
+            <div class="modal-head">
+                <h2 id="new-deck-title">Add New MCQ Deck</h2>
+                <button class="btn-white" type="button" aria-label="Close" onclick="closeNewDeckModal()">&#10005;</button>
+            </div>
+            <p>Upload a syllabus (PDF, TXT, or Markdown) or paste it below. Gemini will extract the topics and generate a starter batch of tailored MCQs.</p>
+
+            <label for="deck-name-input">Deck Name (optional)</label>
+            <input type="text" id="deck-name-input" placeholder="Auto-named from syllabus if left blank">
+
+            <label for="deck-file-input">Upload Syllabus (.pdf, .txt, .md)</label>
+            <input type="file" id="deck-file-input" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown">
+
+            <label for="deck-text-input">Or Paste Syllabus Text</label>
+            <textarea id="deck-text-input" placeholder="Paste syllabus topics, learning objectives, or curriculum outline here..."></textarea>
+
+            <label for="deck-starter-count">Starter MCQs to generate right away</label>
+            <input type="number" id="deck-starter-count" min="0" max="15" value="10">
+
+            <div class="key-status" id="new-deck-status" aria-live="polite"></div>
+
+            <div class="modal-actions">
+                <button class="btn-white" type="button" id="cancel-deck-btn" onclick="closeNewDeckModal()">Cancel</button>
+                <button type="button" id="create-deck-btn" onclick="createCustomDeck()">Create Deck</button>
+            </div>
+        </div>
+    </div>
 
     <div class="modal-backdrop" id="gemini-key-modal" onclick="if (event.target === this) closeGeminiKeyModal()">
         <div class="modal" role="dialog" aria-labelledby="gemini-key-title">
@@ -185,8 +221,13 @@
 
     <script>
         const GEMINI_KEY = "gemini_api_key";
+        const GEMINI_MODEL = "gemini-3.5-flash-lite";
+        const CUSTOM_DECKS_KEY = "custom_mcq_decks";
+        const CUSTOM_DECK_MCQS_KEY = "custom_deck_mcqs";
+        let creatingDeck = false;
+
         function getGeminiKey() {
-            return localStorage.getItem(GEMINI_KEY) || localStorage.getItem("racp_gemini_api_key") || "";
+            return (localStorage.getItem(GEMINI_KEY) || localStorage.getItem("racp_gemini_api_key") || "").trim();
         }
         function openGeminiKeyModal() {
             document.getElementById("gemini-api-key-input").value = getGeminiKey();
@@ -209,7 +250,241 @@
             document.getElementById("gemini-api-key-input").value = "";
             closeGeminiKeyModal();
         }
-        document.addEventListener("keydown", e => { if (e.key === "Escape") closeGeminiKeyModal(); });
+
+        function loadCustomDecks() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(CUSTOM_DECKS_KEY) || "[]");
+                return Array.isArray(parsed) ? parsed.filter(d => d && d.id && !d.deleted) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function renderCustomDecks() {
+            const navList = document.getElementById("study-nav-list");
+            const anchor = document.getElementById("add-deck-nav-item");
+            if (!navList || !anchor) return;
+            navList.querySelectorAll("li[data-custom-deck]").forEach(el => el.remove());
+
+            loadCustomDecks().forEach(deck => {
+                const li = document.createElement("li");
+                li.dataset.customDeck = deck.id;
+                const a = document.createElement("a");
+                a.href = "bpt.html?deck=" + encodeURIComponent(deck.id);
+                a.textContent = deck.name;
+                li.appendChild(a);
+                navList.insertBefore(li, anchor);
+            });
+        }
+
+        function openNewDeckModal() {
+            document.getElementById("new-deck-status").textContent = "";
+            document.getElementById("new-deck-modal").classList.add("open");
+        }
+        function closeNewDeckModal() {
+            if (creatingDeck) return;
+            document.getElementById("new-deck-modal").classList.remove("open");
+        }
+
+        function readFileAsBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const result = String(reader.result || "");
+                    const commaIdx = result.indexOf(",");
+                    resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+                };
+                reader.onerror = () => reject(new Error("Could not read file."));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function callGeminiJson(apiKey, parts) {
+            const res = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{ role: "user", parts }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                }
+            );
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || "Gemini request failed");
+            const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            if (!rawText) throw new Error("Gemini returned an empty response.");
+            return JSON.parse(rawText);
+        }
+
+        async function createCustomDeck() {
+            if (creatingDeck) return;
+            const apiKey = getGeminiKey();
+            if (!apiKey) {
+                closeNewDeckModal();
+                openGeminiKeyModal();
+                alert("Add your free Google AI Studio API key in Gemini API Settings first.");
+                return;
+            }
+
+            const nameInput = document.getElementById("deck-name-input").value.trim();
+            const fileInput = document.getElementById("deck-file-input");
+            const file = fileInput.files && fileInput.files[0];
+            const pastedText = document.getElementById("deck-text-input").value.trim();
+            const starterCount = Math.max(0, Math.min(15, parseInt(document.getElementById("deck-starter-count").value, 10) || 0));
+
+            if (!file && !pastedText) {
+                alert("Please upload a syllabus file or paste syllabus text.");
+                return;
+            }
+            if (file && file.size > 15 * 1024 * 1024) {
+                alert("That file is larger than 15 MB. Please upload a smaller PDF or paste the syllabus text.");
+                return;
+            }
+
+            const statusEl = document.getElementById("new-deck-status");
+            const createBtn = document.getElementById("create-deck-btn");
+            const cancelBtn = document.getElementById("cancel-deck-btn");
+            creatingDeck = true;
+            createBtn.disabled = true;
+            cancelBtn.disabled = true;
+
+            try {
+                statusEl.textContent = "Reading syllabus and extracting topics...";
+                const analysisParts = [];
+
+                if (file) {
+                    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+                    if (isPdf) {
+                        const base64 = await readFileAsBase64(file);
+                        analysisParts.push({ inline_data: { mime_type: "application/pdf", data: base64 } });
+                    } else {
+                        const fileText = await file.text();
+                        analysisParts.push({ text: `Uploaded syllabus file (${file.name}):\n${fileText.slice(0, 60000)}` });
+                    }
+                }
+                if (pastedText) {
+                    analysisParts.push({ text: `Additional syllabus text:\n${pastedText.slice(0, 60000)}` });
+                }
+
+                analysisParts.push({
+                    text: `Analyze this syllabus/curriculum and return ONLY a valid JSON object with these keys:
+- "name" (string): short, clear name for this MCQ deck (e.g. "Cardiology Fellowship", "Anatomy", "Corporate Law")
+- "syllabusSummary" (string): a detailed structured summary (300-600 words) of the syllabus scope, exam style, core learning objectives, and key concepts so future multiple-choice questions can be tailored accurately to it
+- "disciplines" (array of 3 to 18 concise, distinct topic/discipline strings extracted from the syllabus for filtering)
+- "subcategories" (array of strings): ONLY include 3-6 orthogonal theme/science categories if the syllabus clearly has a second independent classification axis (like Foundation Sciences in medicine); otherwise return an empty array []`
+                });
+
+                const analysis = await callGeminiJson(apiKey, analysisParts);
+                const disciplines = Array.isArray(analysis.disciplines)
+                    ? [...new Set(analysis.disciplines.map(d => String(d || "").trim()).filter(Boolean))].slice(0, 18)
+                    : [];
+                if (!disciplines.length) disciplines.push("General");
+
+                const subcategories = Array.isArray(analysis.subcategories)
+                    ? [...new Set(analysis.subcategories.map(s => String(s || "").trim()).filter(Boolean))].slice(0, 8)
+                    : [];
+
+                const deckName = nameInput || String(analysis.name || "").trim() || (file ? file.name.replace(/\.[^.]+$/, "") : "Custom MCQ Deck");
+                const syllabusSummary = String(analysis.syllabusSummary || pastedText.slice(0, 2000) || deckName).trim();
+                const deckId = "deck-" + Date.now();
+
+                const deck = {
+                    id: deckId,
+                    name: deckName,
+                    syllabusSummary,
+                    disciplines,
+                    subcategories,
+                    createdAt: Date.now()
+                };
+
+                const starterMCQs = [];
+                if (starterCount > 0) {
+                    statusEl.textContent = `Extracted ${disciplines.length} topics. Generating ${starterCount} starter MCQs...`;
+                    const subcatRule = subcategories.length
+                        ? `"science" (string, must be one of: ${JSON.stringify(subcategories)}), `
+                        : `"science" (string, empty string ""), `;
+
+                    const genPrompt = `Generate ${starterCount} brand-new, high-yield single-best-answer multiple choice questions tailored strictly to the following syllabus.
+Deck: ${deckName}
+Syllabus summary: ${syllabusSummary}
+Each question must have a clear question stem (or realistic vignette/scenario where appropriate for the subject), four plausible options, one clearly best answer, and a concise, educational rationale.
+"discipline" MUST be one of: ${JSON.stringify(disciplines)}.
+Return ONLY a valid JSON array of ${starterCount} objects with keys: "discipline" (string), ${subcatRule}"stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3, index of the correct option), "rationale" (string).`;
+
+                    const generated = await callGeminiJson(apiKey, [{ text: genPrompt }]);
+                    if (Array.isArray(generated)) {
+                        generated.forEach((item, idx) => {
+                            if (!item || typeof item.stem !== "string" || !item.stem.trim()) return;
+                            if (!Array.isArray(item.options) || item.options.length !== 4) return;
+                            if (item.options.some(o => typeof o !== "string" || !o.trim())) return;
+                            const answer = Number.isInteger(item.answer) && item.answer >= 0 && item.answer <= 3
+                                ? item.answer
+                                : parseInt(item.answer, 10);
+                            if (!Number.isInteger(answer) || answer < 0 || answer > 3) return;
+                            starterMCQs.push({
+                                id: deckId + "-q-" + Date.now() + "-" + idx,
+                                deckId,
+                                discipline: disciplines.includes(item.discipline) ? item.discipline : disciplines[idx % disciplines.length],
+                                science: subcategories.length
+                                    ? (subcategories.includes(item.science) ? item.science : subcategories[0])
+                                    : "",
+                                stem: item.stem.trim(),
+                                options: item.options.map(o => o.trim()),
+                                answer,
+                                rationale: (typeof item.rationale === "string" && item.rationale.trim()) || "Syllabus-tailored MCQ."
+                            });
+                        });
+                    }
+                }
+
+                const existingDecks = JSON.parse(localStorage.getItem(CUSTOM_DECKS_KEY) || "[]");
+                existingDecks.push(deck);
+                localStorage.setItem(CUSTOM_DECKS_KEY, JSON.stringify(existingDecks));
+
+                if (starterMCQs.length) {
+                    const existingMCQs = JSON.parse(localStorage.getItem(CUSTOM_DECK_MCQS_KEY) || "[]");
+                    existingMCQs.push(...starterMCQs);
+                    localStorage.setItem(CUSTOM_DECK_MCQS_KEY, JSON.stringify(existingMCQs));
+                }
+
+                renderCustomDecks();
+                document.getElementById("deck-name-input").value = "";
+                fileInput.value = "";
+                document.getElementById("deck-text-input").value = "";
+                creatingDeck = false;
+                closeNewDeckModal();
+                window.location.href = "bpt.html?deck=" + encodeURIComponent(deckId);
+            } catch (err) {
+                statusEl.textContent = "";
+                alert("Could not create deck: " + err.message);
+            } finally {
+                creatingDeck = false;
+                createBtn.disabled = false;
+                cancelBtn.disabled = false;
+            }
+        }
+
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape") {
+                closeGeminiKeyModal();
+                closeNewDeckModal();
+            }
+        });
+        renderCustomDecks();
+    </script>
+
+    <script src="sync.js"></script>
+    <script>
+        if (window.StudySync) {
+            StudySync.init({
+                keys: ["custom_mcq_decks", "custom_deck_mcqs", "custom_deck_progress"],
+                onRemoteApplied: function () {
+                    renderCustomDecks();
+                }
+            });
+        }
     </script>
 
 </body>
