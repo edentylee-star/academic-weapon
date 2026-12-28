@@ -370,26 +370,6 @@
     align-items: center;
     gap: 6px;
   }
-  .gemini-quick-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-  .gemini-chip {
-    background: #ffffff;
-    border: 1px solid #ddd6fe;
-    color: #5b21b6;
-    border-radius: 999px;
-    padding: 5px 11px;
-    font-size: 0.702rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.15s;
-  }
-  .gemini-chip:hover {
-    background: #ede9fe;
-  }
   .gemini-chat-log {
     display: flex;
     flex-direction: column;
@@ -421,6 +401,65 @@
   .gemini-input-row {
     display: flex;
     gap: 8px;
+  }
+
+  .calculator-toggle,
+  .end-quiz-toggle {
+    padding: 7px 11px;
+    font-size: 0.72rem;
+  }
+  .calculator-toggle {
+    display: none;
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 40;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+  }
+  .end-quiz-toggle {
+    display: none;
+    position: fixed;
+    left: 18px;
+    bottom: 18px;
+    z-index: 40;
+  }
+  .quiz-view .calculator-toggle,
+  .quiz-view .end-quiz-toggle { display: inline-flex; }
+  .calculator-panel {
+    display: none;
+    position: fixed;
+    right: 18px;
+    bottom: 76px;
+    z-index: 40;
+    width: min(280px, calc(100vw - 36px));
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+  }
+  .calculator-panel.open { display: block; }
+  .calculator-display {
+    overflow: hidden;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #f8fafc;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace !important;
+    font-size: 1.4rem;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .calculator-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .calculator-grid button {
+    min-height: 42px;
+    padding: 8px;
+    font-size: 1rem;
   }
 
   /* Modal */
@@ -603,13 +642,6 @@
         </div>
       </div>
 
-      <div class="gemini-quick-chips">
-        <button class="gemini-chip" onclick="askQuickGemini('Why are the other three options wrong in this RACP scenario?')">Why are the distractors wrong?</button>
-        <button class="gemini-chip" onclick="askQuickGemini('Explain the underlying pathophysiology step-by-step.')">Break down pathophysiology</button>
-        <button class="gemini-chip" onclick="askQuickGemini('What are the high-yield RACP DWE exam traps for this topic?')">RACP exam traps</button>
-        <button class="gemini-chip" onclick="askQuickGemini('Give me a 1-sentence memory hook to remember this.')">Memory hook</button>
-      </div>
-
       <div class="gemini-chat-log" id="gemini-chat-log"></div>
 
       <div class="gemini-input-row">
@@ -617,9 +649,34 @@
         <button class="btn btn-gemini" onclick="sendGeminiQuestion()">Ask</button>
       </div>
     </div>
-    <button class="btn btn-pink" style="margin-top:14px;" onclick="endQuiz()">End Quiz</button>
   </div>
 </div>
+
+<button class="btn btn-pink calculator-toggle no-print" type="button" aria-expanded="false" aria-controls="calculator-panel" onclick="toggleCalculator()">calculator</button>
+<button class="btn btn-pink end-quiz-toggle no-print" type="button" onclick="endQuiz()">end quiz</button>
+<section class="calculator-panel no-print" id="calculator-panel" aria-label="Calculator">
+  <div class="calculator-display" id="calculator-display" aria-live="polite">0</div>
+  <div class="calculator-grid">
+    <button type="button" onclick="calculatorPress('clear')">AC</button>
+    <button type="button" onclick="calculatorPress('backspace')">&#9003;</button>
+    <button type="button" onclick="calculatorPress('/')">&#247;</button>
+    <button type="button" onclick="calculatorPress('*')">&#215;</button>
+    <button type="button" onclick="calculatorPress('7')">7</button>
+    <button type="button" onclick="calculatorPress('8')">8</button>
+    <button type="button" onclick="calculatorPress('9')">9</button>
+    <button type="button" onclick="calculatorPress('-')">-</button>
+    <button type="button" onclick="calculatorPress('4')">4</button>
+    <button type="button" onclick="calculatorPress('5')">5</button>
+    <button type="button" onclick="calculatorPress('6')">6</button>
+    <button type="button" onclick="calculatorPress('+')">+</button>
+    <button type="button" onclick="calculatorPress('1')">1</button>
+    <button type="button" onclick="calculatorPress('2')">2</button>
+    <button type="button" onclick="calculatorPress('3')">3</button>
+    <button type="button" onclick="calculatorPress('=')">=</button>
+    <button type="button" onclick="calculatorPress('0')" style="grid-column:span 2;">0</button>
+    <button type="button" onclick="calculatorPress('.')">.</button>
+  </div>
+</section>
 
 <!-- Gemini API Key Modal -->
 <div class="modal-backdrop no-print" id="gemini-key-modal">
@@ -1143,6 +1200,29 @@ function buildQueue() {
   geminiHistory = [];
 }
 
+function shuffleInPlace(items) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const swapIndex = Math.floor(Math.random() * (i + 1));
+    [items[i], items[swapIndex]] = [items[swapIndex], items[i]];
+  }
+  return items;
+}
+
+function randomizeAnswerPositions(questionList) {
+  const positions = shuffleInPlace(
+    Array.from({ length: questionList.length }, (_, index) => index % 4)
+  );
+  return questionList.map((question, index) => {
+    const correctOption = question.options[question.answer];
+    const distractors = shuffleInPlace(
+      question.options.filter((_, optionIndex) => optionIndex !== question.answer)
+    );
+    const answerPosition = positions[index];
+    distractors.splice(answerPosition, 0, correctOption);
+    return { ...question, options: distractors, answer: answerPosition };
+  });
+}
+
 function isEasyQuestion(q) {
   return (progress[q.id]?.correct || 0) >= 2;
 }
@@ -1167,6 +1247,7 @@ function resetQueueAndRender() {
       queue = queue.slice(0, sessionQuestionLimit);
     }
   }
+  queue = randomizeAnswerPositions(queue);
   updateStats();
   const countInput = document.getElementById("session-question-count");
   const availableCount = document.getElementById("matching-question-count");
@@ -1287,7 +1368,7 @@ function renderCurrentQuestion() {
         <strong>Rationale:</strong><br>${q.rationale}
       </div>
 
-      <button class="btn btn-pink" style="margin-top:14px;" onclick="nextQuestion()">Next Question</button>
+      <button class="btn btn-pink" style="display:block;margin:14px 0 0 auto;" onclick="nextQuestion()">Next Question</button>
     </div>
   `;
 }
@@ -1460,7 +1541,7 @@ function nextQuestion() {
       <div style="text-align:center;padding:32px 12px;">
         <h2>Session complete</h2>
         <p style="color:var(--muted);">You completed ${queue.length} questions.</p>
-        <a class="btn btn-pink" href="bpt.html">&#8592; Back to setup</a>
+        <a class="btn btn-pink" href="bpt.html">more questions</a>
       </div>
     `;
   } else {
@@ -1470,6 +1551,97 @@ function nextQuestion() {
 
 function endQuiz() {
   window.location.href = window.location.pathname;
+}
+
+let calculatorValue = "0";
+let calculatorStoredValue = null;
+let calculatorOperator = null;
+let calculatorStartNewValue = true;
+
+function toggleCalculator() {
+  const panel = document.getElementById("calculator-panel");
+  const toggle = document.querySelector(".calculator-toggle");
+  const isOpen = panel.classList.toggle("open");
+  toggle.setAttribute("aria-expanded", String(isOpen));
+}
+
+function updateCalculatorDisplay(value) {
+  calculatorValue = value;
+  document.getElementById("calculator-display").textContent = value;
+}
+
+function calculateResult(left, right, operator) {
+  if (operator === "+") return left + right;
+  if (operator === "-") return left - right;
+  if (operator === "*") return left * right;
+  if (operator === "/") return right === 0 ? null : left / right;
+  return right;
+}
+
+function calculatorPress(key) {
+  if (key === "clear") {
+    calculatorStoredValue = null;
+    calculatorOperator = null;
+    calculatorStartNewValue = true;
+    updateCalculatorDisplay("0");
+    return;
+  }
+
+  if (key === "backspace") {
+    if (calculatorStartNewValue) return;
+    const shortened = calculatorValue.length > 1 ? calculatorValue.slice(0, -1) : "0";
+    updateCalculatorDisplay(shortened === "-" ? "0" : shortened);
+    return;
+  }
+
+  if (/^\d$/.test(key) || key === ".") {
+    if (calculatorStartNewValue) {
+      updateCalculatorDisplay(key === "." ? "0." : key);
+      calculatorStartNewValue = false;
+    } else if (key !== "." || !calculatorValue.includes(".")) {
+      updateCalculatorDisplay(calculatorValue + key);
+    }
+    return;
+  }
+
+  if (key === "=") {
+    if (calculatorOperator === null || calculatorStoredValue === null) return;
+    const result = calculateResult(
+      calculatorStoredValue,
+      Number(calculatorValue),
+      calculatorOperator
+    );
+    if (result === null || !Number.isFinite(result)) {
+      updateCalculatorDisplay("Error");
+    } else {
+      updateCalculatorDisplay(String(Number(result.toPrecision(10))));
+    }
+    calculatorStoredValue = null;
+    calculatorOperator = null;
+    calculatorStartNewValue = true;
+    return;
+  }
+
+  if (["+", "-", "*", "/"].includes(key)) {
+    if (calculatorValue === "Error") return;
+    const currentValue = Number(calculatorValue);
+    if (calculatorOperator !== null && calculatorStoredValue !== null && !calculatorStartNewValue) {
+      const result = calculateResult(calculatorStoredValue, currentValue, calculatorOperator);
+      if (result === null || !Number.isFinite(result)) {
+        updateCalculatorDisplay("Error");
+        calculatorStoredValue = null;
+        calculatorOperator = null;
+        calculatorStartNewValue = true;
+        return;
+      }
+      updateCalculatorDisplay(String(Number(result.toPrecision(10))));
+      calculatorStoredValue = result;
+    } else {
+      calculatorStoredValue = currentValue;
+    }
+    calculatorOperator = key;
+    calculatorStartNewValue = true;
+  }
 }
 
 function openModal() {
