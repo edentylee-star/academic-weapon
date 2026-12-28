@@ -36,6 +36,7 @@
   let dirty = {};        // key -> true (needs pushing)
   let pushTimer = null;
   let busy = false;
+  let pushing = false;
   let lastError = "";
   let ui = {};           // DOM refs
 
@@ -91,11 +92,11 @@
 
   async function pushDirty() {
     if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
-    if (busy) return;
+    if (pushing) return;
     const keys = Object.keys(dirty);
     if (!keys.length) { updateUi(); return; }
     if (!getToken()) { updateUi(); return; } // stays dirty until a token is added
-    busy = true; updateUi();
+    pushing = true; updateUi();
     try {
       const remote = await fetchRemote();
       const sections = remote.sections || {};
@@ -128,7 +129,7 @@
     } catch (err) {
       lastError = err.message;
     }
-    busy = false;
+    pushing = false;
     updateUi();
   }
 
@@ -218,7 +219,18 @@
       lastError = err.message;
     }
     busy = false;
+    const hadPending = Object.keys(dirty).length > 0;
     updateUi();
+    // Explicit feedback so the button never feels dead
+    if (lastError) {
+      alert("Sync failed: " + lastError + "\n\nCheck your GitHub token (fine-grained, Contents: Read & write on academic-weapon) and try again.");
+    } else if (hadPending) {
+      alert("Synced! Your progress and generated questions are now saved to GitHub and will follow you to other devices.");
+    } else if (!getToken()) {
+      alert("No GitHub token saved yet. Paste one above and click 'Save & sync'.");
+    } else {
+      alert("Already up to date - nothing new to sync.");
+    }
   }
 
   // ---------- intercept localStorage writes on tracked keys ----------
@@ -309,7 +321,7 @@
     let title = "Sync off - add a GitHub token to enable";
     if (lastError) { color = "#dc2626"; title = "Sync error: " + lastError; }
     else if (!getToken()) { color = "#9ca3af"; title = "Sync off - add a GitHub token to enable"; }
-    else if (busy) { color = "#2563eb"; title = "Syncing..."; }
+    else if (busy || pushing) { color = "#2563eb"; title = "Syncing..."; }
     else if (Object.keys(dirty).length) { color = "#f59e0b"; title = "Unsynced changes - will push automatically"; }
     else { color = "#16a34a"; title = "Synced"; }
     ui.dot.style.background = color;
