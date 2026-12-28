@@ -256,16 +256,17 @@
   function buildUi() {
     const btn = document.createElement("button");
     btn.id = "studysync-btn";
+    btn.className = "btn-white no-print";
+    btn.type = "button";
     btn.setAttribute("aria-label", "Cross-device sync");
-    btn.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:99998;display:flex;align-items:center;gap:6px;" +
-      "padding:7px 12px;border:1px solid #c4e3d0;border-radius:999px;background:#ffffff;color:#2c3e50;" +
-      "font:600 12px Georgia,serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.12);";
-    const dot = document.createElement("span");
-    dot.style.cssText = "width:9px;height:9px;border-radius:50%;background:#9ca3af;display:inline-block;flex:none;";
-    const label = document.createElement("span");
-    label.textContent = "sync";
-    btn.appendChild(dot);
-    btn.appendChild(label);
+    btn.style.cssText = "position:fixed;top:12px;right:14px;z-index:99998;display:flex;align-items:center;justify-content:center;" +
+      "width:32px;height:32px;padding:0;border:1px solid #c4e3d0;border-radius:999px;background:#ffffff !important;" +
+      "cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.12);";
+    btn.innerHTML =
+      '<svg data-ss="cloud" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#9ca3af">' +
+      '<path d="M6.5 19h11a4.5 4.5 0 0 0 .9-8.91A6 6 0 0 0 6.7 8.2 4 4 0 0 0 6.5 19Z"/>' +
+      '</svg>';
+    const cloud = btn.querySelector('[data-ss="cloud"]');
     btn.addEventListener("click", openModal);
     document.body.appendChild(btn);
 
@@ -308,7 +309,7 @@
       updateUi();
     });
 
-    ui = { btn, dot, label, backdrop };
+    ui = { btn, cloud, backdrop };
   }
 
   function openModal() {
@@ -322,7 +323,7 @@
   }
 
   function updateUi() {
-    if (!ui.dot) return;
+    if (!ui.cloud) return;
     let color = "#9ca3af";       // grey: no token
     let title = "Sync off - add a GitHub token to enable";
     if (lastError) { color = "#dc2626"; title = "Sync error: " + lastError; }
@@ -330,7 +331,7 @@
     else if (busy || pushing) { color = "#2563eb"; title = "Syncing..."; }
     else if (Object.keys(dirty).length) { color = "#f59e0b"; title = "Unsynced changes - will push automatically"; }
     else { color = "#16a34a"; title = "Synced"; }
-    ui.dot.style.background = color;
+    ui.cloud.setAttribute("fill", color);
     ui.btn.title = title;
 
     const statusEl = ui.backdrop ? ui.backdrop.querySelector('[data-ss="status"]') : null;
