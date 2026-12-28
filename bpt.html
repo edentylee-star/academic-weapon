@@ -56,6 +56,11 @@
   .quiz-view .controls-card,
   .quiz-view .below-controls { display: none !important; }
   .quiz-view #question-container { display: block; }
+  .quiz-followup {
+    display: none;
+    order: 4;
+    margin-top: 16px;
+  }
   .page-header {
     display: flex;
     align-items: center;
@@ -588,6 +593,32 @@
 
   <!-- Main Question Card -->
   <div class="q-card" id="question-container"></div>
+  <div class="quiz-followup" id="quiz-followup">
+    <div class="gemini-tutor-box">
+      <div class="gemini-header">
+        <div class="gemini-title">Ask Gemini Tutor about this explanation</div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-white" style="padding:5px 10px;font-size:0.702rem;" onclick="openGeminiKeyModal()">API Key</button>
+          <button class="btn btn-gemini" style="padding:5px 10px;font-size:0.702rem;" onclick="copyAndOpenGeminiWeb()">Copy &amp; Open in Gemini Web &#8599;</button>
+        </div>
+      </div>
+
+      <div class="gemini-quick-chips">
+        <button class="gemini-chip" onclick="askQuickGemini('Why are the other three options wrong in this RACP scenario?')">Why are the distractors wrong?</button>
+        <button class="gemini-chip" onclick="askQuickGemini('Explain the underlying pathophysiology step-by-step.')">Break down pathophysiology</button>
+        <button class="gemini-chip" onclick="askQuickGemini('What are the high-yield RACP DWE exam traps for this topic?')">RACP exam traps</button>
+        <button class="gemini-chip" onclick="askQuickGemini('Give me a 1-sentence memory hook to remember this.')">Memory hook</button>
+      </div>
+
+      <div class="gemini-chat-log" id="gemini-chat-log"></div>
+
+      <div class="gemini-input-row">
+        <input type="text" id="gemini-question-input" placeholder="Ask a follow-up question about this explanation..." onkeydown="if(event.key==='Enter') sendGeminiQuestion()">
+        <button class="btn btn-gemini" onclick="sendGeminiQuestion()">Ask</button>
+      </div>
+    </div>
+    <button class="btn btn-pink" style="margin-top:14px;" onclick="endQuiz()">End Quiz</button>
+  </div>
 </div>
 
 <!-- Gemini API Key Modal -->
@@ -1204,6 +1235,7 @@ function updateStats() {
 
 function renderCurrentQuestion() {
   geminiHistory = [];
+  document.getElementById("quiz-followup").style.display = "none";
   const container = document.getElementById("question-container");
   if (queue.length === 0) {
     container.innerHTML = `
@@ -1255,31 +1287,6 @@ function renderCurrentQuestion() {
         <strong>Rationale:</strong><br>${q.rationale}
       </div>
 
-      <!-- Gemini Tutor Integration -->
-      <div class="gemini-tutor-box">
-        <div class="gemini-header">
-          <div class="gemini-title">Ask Gemini Tutor about this explanation</div>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-white" style="padding:5px 10px;font-size:0.702rem;" onclick="openGeminiKeyModal()">API Key</button>
-            <button class="btn btn-gemini" style="padding:5px 10px;font-size:0.702rem;" onclick="copyAndOpenGeminiWeb()">Copy &amp; Open in Gemini Web &#8599;</button>
-          </div>
-        </div>
-
-        <div class="gemini-quick-chips">
-          <button class="gemini-chip" onclick="askQuickGemini('Why are the other three options wrong in this RACP scenario?')">Why are the distractors wrong?</button>
-          <button class="gemini-chip" onclick="askQuickGemini('Explain the underlying pathophysiology step-by-step.')">Break down pathophysiology</button>
-          <button class="gemini-chip" onclick="askQuickGemini('What are the high-yield RACP DWE exam traps for this topic?')">RACP exam traps</button>
-          <button class="gemini-chip" onclick="askQuickGemini('Give me a 1-sentence memory hook to remember this.')">Memory hook</button>
-        </div>
-
-        <div class="gemini-chat-log" id="gemini-chat-log"></div>
-
-        <div class="gemini-input-row">
-          <input type="text" id="gemini-question-input" placeholder="Ask a follow-up question about this explanation..." onkeydown="if(event.key==='Enter') sendGeminiQuestion()">
-          <button class="btn btn-gemini" onclick="sendGeminiQuestion()">Ask</button>
-        </div>
-      </div>
-
       <button class="btn btn-pink" style="margin-top:14px;" onclick="nextQuestion()">Next Question</button>
     </div>
   `;
@@ -1326,6 +1333,7 @@ function selectOption(chosenIdx) {
   updateStats();
 
   document.getElementById("rationale-box").classList.add("visible");
+  document.getElementById("quiz-followup").style.display = "block";
 }
 
 /* Gemini Tutor Logic */
@@ -1447,6 +1455,7 @@ function nextQuestion() {
     answeredCurrent = false;
     renderCurrentQuestion();
   } else if (isSessionView) {
+    document.getElementById("quiz-followup").style.display = "none";
     document.getElementById("question-container").innerHTML = `
       <div style="text-align:center;padding:32px 12px;">
         <h2>Session complete</h2>
@@ -1457,6 +1466,10 @@ function nextQuestion() {
   } else {
     resetQueueAndRender();
   }
+}
+
+function endQuiz() {
+  window.location.href = window.location.pathname;
 }
 
 function openModal() {
