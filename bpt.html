@@ -58,9 +58,15 @@
   .quiz-view #question-container { display: block; }
   .quiz-followup {
     display: none;
-    order: 4;
-    margin-top: 16px;
+    position: fixed;
+    right: 18px;
+    bottom: 58px;
+    z-index: 45;
+    width: min(600px, calc(100vw - 36px));
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
   }
+  .quiz-followup.open { display: block; }
   .page-header {
     display: flex;
     align-items: center;
@@ -404,17 +410,43 @@
   }
 
   .calculator-toggle,
-  .end-quiz-toggle {
+  .end-quiz-toggle,
+  .next-question-toggle,
+  .gemini-toggle {
     padding: 7px 11px;
     font-size: 0.72rem;
+    height: 28px;
   }
   .calculator-toggle {
     display: none;
     position: fixed;
+    right: 150px;
+    bottom: 18px;
+    z-index: 40;
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+  .gemini-toggle {
+    display: none;
+    position: fixed;
+    right: 186px;
+    bottom: 18px;
+    z-index: 40;
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+  .calculator-toggle,
+  .gemini-toggle {
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+  }
+  .next-question-toggle {
+    position: fixed;
     right: 18px;
     bottom: 18px;
     z-index: 40;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+    margin: 0 !important;
   }
   .end-quiz-toggle {
     display: none;
@@ -424,7 +456,8 @@
     z-index: 40;
   }
   .quiz-view .calculator-toggle,
-  .quiz-view .end-quiz-toggle { display: inline-flex; }
+  .quiz-view .end-quiz-toggle,
+  .quiz-view .gemini-toggle { display: inline-flex; }
   .calculator-panel {
     display: none;
     position: fixed;
@@ -529,6 +562,8 @@
     summary:hover { background:#FFDBC4 !important; }
     button:not(.secondary):not(.btn-dark):not(.btn-white):not(.option-btn), .btn-pink, .btn-blue, .btn-gemini, .arrow-button { background:#FFDBC4 !important; color:#2c3e50 !important; }
     button:not(.secondary):not(.btn-dark):not(.btn-white):not(.option-btn):hover, .btn-pink:hover, .btn-blue:hover, .btn-gemini:hover, .arrow-button:hover { background:#FFDBC4 !important; }
+    button.gemini-toggle:not(.secondary):not(.btn-dark):not(.btn-white):not(.option-btn) { background:#e9d5ff !important; color:#5b21b6 !important; border:1px solid #c4b5fd; }
+    button.gemini-toggle:not(.secondary):not(.btn-dark):not(.btn-white):not(.option-btn):hover { background:#d8b4fe !important; }
     button.secondary, .btn-white { background:#eff8f2 !important; color:#2c3e50 !important; }
     input, textarea, select { border-color:#c4e3d0 !important; }
     #filter-discipline { background:var(--blue-soft) !important; color:#0369a1 !important; border-color:#bae6fd !important; }
@@ -651,7 +686,30 @@
   </div>
 </div>
 
-<button class="btn btn-pink calculator-toggle no-print" type="button" aria-expanded="false" aria-controls="calculator-panel" onclick="toggleCalculator()">calculator</button>
+<button class="btn btn-pink calculator-toggle no-print" type="button" aria-label="calculator" title="calculator" aria-expanded="false" aria-controls="calculator-panel" onclick="toggleCalculator()">
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5" y="2.5" width="14" height="19" rx="2"></rect>
+    <line x1="8" y1="7" x2="16" y2="7"></line>
+    <circle cx="8.5" cy="11" r=".6" fill="currentColor"></circle>
+    <circle cx="12" cy="11" r=".6" fill="currentColor"></circle>
+    <circle cx="15.5" cy="11" r=".6" fill="currentColor"></circle>
+    <circle cx="8.5" cy="15" r=".6" fill="currentColor"></circle>
+    <circle cx="12" cy="15" r=".6" fill="currentColor"></circle>
+    <circle cx="15.5" cy="15" r=".6" fill="currentColor"></circle>
+    <circle cx="8.5" cy="19" r=".6" fill="currentColor"></circle>
+    <circle cx="12" cy="19" r=".6" fill="currentColor"></circle>
+    <circle cx="15.5" cy="19" r=".6" fill="currentColor"></circle>
+  </svg>
+</button>
+<button class="btn btn-pink gemini-toggle no-print" type="button" aria-label="Ask Gemini" title="Ask Gemini" aria-expanded="false" aria-controls="quiz-followup" onclick="toggleGeminiTutor()">
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19.5 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.5-.8L4 20l1.8-4.1A7.5 7.5 0 1 1 19.5 11.5Z"></path>
+    <circle cx="9" cy="11.5" r=".7" fill="currentColor"></circle>
+    <circle cx="12" cy="11.5" r=".7" fill="currentColor"></circle>
+    <circle cx="15" cy="11.5" r=".7" fill="currentColor"></circle>
+    <circle cx="3" cy="16.5" r=".8"></circle>
+  </svg>
+</button>
 <button class="btn btn-pink end-quiz-toggle no-print" type="button" onclick="endQuiz()">end quiz</button>
 <section class="calculator-panel no-print" id="calculator-panel" aria-label="Calculator">
   <div class="calculator-display" id="calculator-display" aria-live="polite">0</div>
@@ -1510,7 +1568,7 @@ function updateStats() {
 
 function renderCurrentQuestion() {
   geminiHistory = [];
-  document.getElementById("quiz-followup").style.display = "none";
+  closeGeminiTutor();
   const container = document.getElementById("question-container");
   if (queue.length === 0) {
     container.innerHTML = `
@@ -1562,7 +1620,7 @@ function renderCurrentQuestion() {
         <strong>Rationale:</strong><br>${q.rationale}
       </div>
 
-      <button class="btn btn-pink" style="display:block;margin:14px 0 0 auto;" onclick="nextQuestion()">Next Question</button>
+      <button class="btn btn-pink next-question-toggle" onclick="nextQuestion()">next question</button>
     </div>
   `;
 }
@@ -1608,7 +1666,6 @@ function selectOption(chosenIdx) {
   updateStats();
 
   document.getElementById("rationale-box").classList.add("visible");
-  document.getElementById("quiz-followup").style.display = "block";
 }
 
 /* Gemini Tutor Logic */
@@ -1730,7 +1787,7 @@ function nextQuestion() {
     answeredCurrent = false;
     renderCurrentQuestion();
   } else if (isSessionView) {
-    document.getElementById("quiz-followup").style.display = "none";
+    closeGeminiTutor();
     document.getElementById("question-container").innerHTML = `
       <div style="text-align:center;padding:32px 12px;">
         <h2>Session complete</h2>
@@ -1757,6 +1814,24 @@ function toggleCalculator() {
   const toggle = document.querySelector(".calculator-toggle");
   const isOpen = panel.classList.toggle("open");
   toggle.setAttribute("aria-expanded", String(isOpen));
+  if (isOpen) closeGeminiTutor();
+}
+
+function toggleGeminiTutor() {
+  const panel = document.getElementById("quiz-followup");
+  const toggle = document.querySelector(".gemini-toggle");
+  const isOpen = panel.classList.toggle("open");
+  toggle.setAttribute("aria-expanded", String(isOpen));
+  if (isOpen) {
+    const calculatorPanel = document.getElementById("calculator-panel");
+    calculatorPanel.classList.remove("open");
+    document.querySelector(".calculator-toggle").setAttribute("aria-expanded", "false");
+  }
+}
+
+function closeGeminiTutor() {
+  document.getElementById("quiz-followup").classList.remove("open");
+  document.querySelector(".gemini-toggle").setAttribute("aria-expanded", "false");
 }
 
 function updateCalculatorDisplay(value) {
