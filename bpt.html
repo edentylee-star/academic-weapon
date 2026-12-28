@@ -2315,5 +2315,20 @@ populateDropdowns();
 configureSessionView();
 resetQueueAndRender();
 </script>
+
+<!-- Cross-device sync (progress + custom/Gemini MCQs via study-sync.json in the GitHub repo) -->
+<script src="sync.js"></script>
+<script>
+  if (window.StudySync) {
+    StudySync.init({
+      keys: ["racp_srs_progress", "racp_custom_mcqs"],
+      onRemoteApplied: function () {
+        loadState();
+        updateStats();
+        if (!isSessionView) resetQueueAndRender();
+      }
+    });
+  }
+</script>
 </body>
 </html>
