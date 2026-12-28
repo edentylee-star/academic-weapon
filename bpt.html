@@ -263,41 +263,6 @@
     flex-shrink: 0;
     cursor: pointer;
   }
-  .mode-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
-    align-items: center;
-  }
-  .pill {
-    padding: 6px 13px;
-    border-radius: 999px;
-    font-size: 0.747rem;
-    font-weight: 600;
-    border: 1px solid #cbd5e1;
-    background: #fff;
-    cursor: pointer;
-  }
-  .pill.active {
-    background: var(--pink);
-    border-color: #f472b6;
-    color: #4a042e;
-  }
-  .recall-toggle-row { margin-top: 8px; }
-  .recall-toggle-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  }
-  .recall-toggle-label input { width: auto; margin: 0; }
 
   /* Question Card */
   .q-card {
@@ -327,27 +292,6 @@
     color: #0f172a;
     margin-bottom: 18px;
     white-space: pre-line;
-  }
-
-  /* Active Recall Scratchpad */
-  .recall-box {
-    background: #f8fafc;
-    border: 1.5px dashed #93c5fd;
-    border-radius: 10px;
-    padding: 16px;
-    margin-bottom: 18px;
-  }
-  .recall-box label {
-    display: block;
-    font-weight: 700;
-    font-size: 0.792rem;
-    color: #0369a1;
-    margin-bottom: 6px;
-  }
-  .recall-box textarea {
-    min-height: 76px;
-    resize: vertical;
-    margin-bottom: 10px;
   }
 
   /* Options */
@@ -715,7 +659,7 @@
       </div>
 
       <div class="control-group">
-        <label for="session-question-mix">Question mix</label>
+        <label for="session-question-mix">Study mode</label>
         <select id="session-question-mix" onchange="updateSessionAvailability()">
           <option value="all-new">All new questions</option>
           <option value="mixed">New questions with repeats mixed in</option>
@@ -730,17 +674,6 @@
   </div>
 
   <div class="below-controls">
-    <div class="mode-pills">
-      <span style="font-size:0.72rem;font-weight:700;color:var(--muted);">Study Mode:</span>
-      <button class="pill active" id="pill-all" onclick="setStudyMode('all')">Practice Pool</button>
-      <button class="pill" id="pill-incorrect" onclick="setStudyMode('incorrect')">Incorrect / Low Accuracy Review</button>
-    </div>
-    <div class="recall-toggle-row">
-      <label class="recall-toggle-label">
-        Active Recall Scratchpad before MCQs:
-        <input type="checkbox" id="toggle-recall" onchange="renderCurrentQuestion()">
-      </label>
-    </div>
     <div class="utility-actions">
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">Export Progress PDF</button>
@@ -1381,7 +1314,6 @@ const DEFAULT_QUESTIONS = [
 // State Management
 let questions = [];
 let progress = {};
-let studyMode = "all";
 let queue = [];
 let currentIndex = 0;
 let answeredCurrent = false;
@@ -1552,12 +1484,6 @@ function configureSessionView() {
     scienceFilter.value = science;
   }
 
-  studyMode = sessionParams.get("mode") === "incorrect" ? "incorrect" : "all";
-  document.querySelectorAll(".pill").forEach(pill => pill.classList.remove("active"));
-  document.getElementById("pill-" + studyMode).classList.add("active");
-  const recallToggle = document.getElementById("toggle-recall");
-  recallToggle.checked = sessionParams.get("recall") === "1";
-
   const requestedLimit = Number.parseInt(sessionParams.get("count") || "10", 10);
   sessionQuestionLimit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? requestedLimit : 10;
   sessionQuestionIds = (sessionParams.get("ids") || "").split(",").filter(Boolean);
@@ -1581,9 +1507,6 @@ function buildQueue() {
   let filtered = selectedDiscs.length === 0 ? [] : questions.filter(q => {
     if (!allDiscs && !selectedDiscs.includes(q.discipline)) return false;
     if (sciFilter !== "ALL" && q.science !== sciFilter) return false;
-
-    const p = progress[q.id];
-    if (studyMode === "incorrect") return p && p.attempts > 0 && p.correct / p.attempts < 0.7;
     return true;
   });
 
@@ -1739,20 +1662,11 @@ async function startQuestionSession() {
     session: "1",
     discipline: isAllDisciplinesSelected(selectedDiscs) ? "ALL" : selectedDiscs.join("|"),
     science: sciFilter,
-    mode: studyMode,
     mix,
-    recall: document.getElementById("toggle-recall").checked ? "1" : "0",
     count: String(ids.length),
     ids: ids.join(",")
   });
   window.location.href = `${window.location.pathname}?${params.toString()}`;
-}
-
-function setStudyMode(mode) {
-  studyMode = mode;
-  document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
-  document.getElementById("pill-" + mode).classList.add("active");
-  resetQueueAndRender();
 }
 
 function updateStats() {
@@ -1780,17 +1694,14 @@ function renderCurrentQuestion() {
       <div style="text-align:center;padding:32px 12px;">
         <h3>No matching questions</h3>
         <p style="color:var(--muted);max-width:480px;margin:8px auto 18px;">
-          Adjust the selected filters or switch to the Practice Pool.
+          Adjust the selected filters to see matching questions.
         </p>
-        <button class="btn btn-pink" onclick="setStudyMode('all')">Show Practice Pool</button>
       </div>
     `;
     return;
   }
 
   const q = queue[currentIndex];
-  const p = progress[q.id];
-  const recallEnabled = document.getElementById("toggle-recall").checked;
 
   container.innerHTML = `
     <div class="q-meta">
@@ -1801,15 +1712,7 @@ function renderCurrentQuestion() {
 
     <div class="q-stem">${q.stem}</div>
 
-    ${recallEnabled ? `
-      <div class="recall-box" id="recall-section">
-        <label for="recall-input">Active Recall Step: Formulate your working diagnosis, discriminating investigation, or management plan before viewing options:</label>
-        <textarea id="recall-input" placeholder="Type your clinical reasoning here first..."></textarea>
-        <button class="btn btn-blue" id="reveal-options-btn" onclick="revealOptions()">Reveal MCQ Options</button>
-      </div>
-    ` : ""}
-
-    <div class="options-list" id="options-list" style="display:${recallEnabled ? "none" : "flex"};">
+    <div class="options-list" id="options-list">
       ${q.options.map((opt, idx) => `
         <button class="option-btn" id="opt-${idx}" onclick="selectOption(${idx})">
           <span class="opt-letter">${String.fromCharCode(65 + idx)}</span>
@@ -1819,20 +1722,12 @@ function renderCurrentQuestion() {
     </div>
 
     <div class="rationale-box" id="rationale-box">
-      <div id="recall-recap-slot"></div>
       <div class="rationale-text">
         <strong>Answer:</strong> ${String.fromCharCode(65 + q.answer)}. ${q.options[q.answer]}<br><br>
         <strong>Rationale:</strong><br>${q.rationale}
       </div>
     </div>
   `;
-}
-
-function revealOptions() {
-  const list = document.getElementById("options-list");
-  const btn = document.getElementById("reveal-options-btn");
-  if (list) list.style.display = "flex";
-  if (btn) btn.style.display = "none";
 }
 
 function selectOption(chosenIdx) {
@@ -1848,21 +1743,12 @@ function selectOption(chosenIdx) {
     else if (idx === chosenIdx) btn.classList.add("wrong");
   });
 
-  const recallInput = document.getElementById("recall-input");
-  const userNote = recallInput ? recallInput.value.trim() : "";
-  if (userNote) {
-    document.getElementById("recall-recap-slot").innerHTML = `
-      <div class="user-note-recap"><strong>Your Active Recall Note:</strong> ${userNote.replace(/</g, "&lt;")}</div>
-    `;
-  }
-
   const prev = progress[q.id] || { attempts: 0, correct: 0 };
   progress[q.id] = {
     ...prev,
     attempts: (prev.attempts || 0) + 1,
     correct: (prev.correct || 0) + (isCorrect ? 1 : 0),
     lastUserOption: chosenIdx,
-    lastNote: userNote,
     lastAnsweredAt: new Date().toISOString()
   };
   saveState();
@@ -1870,6 +1756,30 @@ function selectOption(chosenIdx) {
 
   document.getElementById("rationale-box").classList.add("visible");
 }
+
+const OPTION_SHORTCUT_KEYS = { a: 0, s: 1, d: 2, f: 3 };
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!document.body.classList.contains("quiz-view")) return;
+  if (document.querySelector(".modal-backdrop.open")) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+
+  if (e.code === "Space" || e.key === " ") {
+    if (answeredCurrent && document.getElementById("rationale-box")?.classList.contains("visible")) {
+      e.preventDefault();
+      nextQuestion();
+    }
+    return;
+  }
+
+  const idx = OPTION_SHORTCUT_KEYS[e.key.toLowerCase()];
+  if (idx === undefined) return;
+  const btn = document.getElementById("opt-" + idx);
+  if (!btn || btn.disabled) return;
+  e.preventDefault();
+  selectOption(idx);
+});
 
 /* Gemini Tutor Logic */
 function buildQuestionContextPrompt(userFollowUp) {
@@ -2050,15 +1960,18 @@ async function generateGeminiMCQsBatch(totalCount, selectedDiscs, sciFilter) {
       seenStems.push(entry.stem.slice(0, 60));
     });
 
+    if (created.length) {
+      localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
+      loadState();
+      updateStats();
+    }
+
     remaining -= batchSize;
     batchIndex++;
   }
 
   if (!created.length) throw new Error("Gemini returned malformed questions; nothing was saved.");
 
-  localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
-  loadState();
-  updateStats();
   return created;
 }
 
