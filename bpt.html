@@ -659,6 +659,7 @@
     </div>
     <div class="utility-actions">
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
+      <button class="btn btn-gemini" id="gen-mcq-btn" onclick="generateGeminiMCQs()">+ Generate 5 MCQs with Gemini</button>
       <button class="btn btn-white" onclick="openGeminiKeyModal()">Gemini API Settings</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">Export Progress PDF</button>
     </div>
@@ -1709,12 +1710,23 @@ function appendChatBubble(role, text) {
   return div;
 }
 
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_SCIENCES = ["Anatomy & Physiology", "Pathology & Pathophysiology", "Pharmacology & Therapeutics", "Clinical Reasoning & Diagnostics", "Epidemiology & Population Health"];
+
+function getGeminiKey() {
+  return (localStorage.getItem("racp_gemini_api_key") || localStorage.getItem("gemini_api_key") || "").trim();
+}
+function setGeminiKey(val) {
+  localStorage.setItem("racp_gemini_api_key", val);
+  localStorage.setItem("gemini_api_key", val);
+}
+
 async function sendGeminiQuestion() {
   const input = document.getElementById("gemini-question-input");
   const userQ = input.value.trim();
   if (!userQ) return;
 
-  const apiKey = localStorage.getItem("racp_gemini_api_key");
+  const apiKey = getGeminiKey();
   if (!apiKey) {
     appendChatBubble("user", userQ);
     input.value = "";
@@ -1731,7 +1743,7 @@ async function sendGeminiQuestion() {
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1764,7 +1776,7 @@ function copyAndOpenGeminiWeb() {
 }
 
 function openGeminiKeyModal() {
-  document.getElementById("gemini-api-key-input").value = localStorage.getItem("racp_gemini_api_key") || "";
+  document.getElementById("gemini-api-key-input").value = getGeminiKey();
   document.getElementById("gemini-key-modal").classList.add("open");
 }
 function closeGeminiKeyModal() {
@@ -1772,13 +1784,87 @@ function closeGeminiKeyModal() {
 }
 function saveGeminiKey() {
   const val = document.getElementById("gemini-api-key-input").value.trim();
-  if (val) localStorage.setItem("racp_gemini_api_key", val);
+  if (val) setGeminiKey(val);
   closeGeminiKeyModal();
 }
 function clearGeminiKey() {
   localStorage.removeItem("racp_gemini_api_key");
+  localStorage.removeItem("gemini_api_key");
   document.getElementById("gemini-api-key-input").value = "";
   closeGeminiKeyModal();
+}
+
+// Endless Generator: appends 5 new RACP-aligned MCQs (written by Gemini) to the running question bank
+async function generateGeminiMCQs() {
+  const apiKey = getGeminiKey();
+  if (!apiKey) {
+    openGeminiKeyModal();
+    alert("Add your free Google AI Studio API key first, then click '+ Generate 5 MCQs with Gemini' again.");
+    return;
+  }
+  const btn = document.getElementById("gen-mcq-btn");
+  const originalLabel = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "Gemini is writing 5 MCQs..."; }
+
+  const existingStems = questions.slice(0, 40).map(q => q.stem.slice(0, 60)).join(" | ");
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [{
+              text: `Generate 5 brand-new single-best-answer multiple choice questions for the RACP Basic Training (Adult Internal Medicine) written examination. Each question must be a clinical vignette with a lead-in question, four plausible options, one clearly best answer, and a concise teaching rationale referencing Australian guidelines or trial evidence where relevant. Discipline must be one of: ${JSON.stringify(DISCIPLINES)}. Foundation science must be one of: ${JSON.stringify(GEMINI_SCIENCES)}. Do not repeat or closely resemble these existing questions: ${existingStems}. Return ONLY a valid JSON array of 5 objects with keys: "discipline" (string), "science" (string), "stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3, index of the correct option), "rationale" (string).`
+            }]
+          }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      }
+    );
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || "Generation failed");
+
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+    const newItems = JSON.parse(rawText);
+    if (!Array.isArray(newItems) || !newItems.length) throw new Error("Gemini returned no questions.");
+
+    const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+    let added = 0;
+    newItems.forEach((item, idx) => {
+      if (!item || typeof item.stem !== "string" || !item.stem.trim()) return;
+      if (!Array.isArray(item.options) || item.options.length !== 4) return;
+      if (item.options.some(o => typeof o !== "string" || !o.trim())) return;
+      const answer = Number.isInteger(item.answer) && item.answer >= 0 && item.answer <= 3
+        ? item.answer
+        : parseInt(item.answer, 10);
+      if (!Number.isInteger(answer)) return;
+      savedCustom.push({
+        id: "gemini-" + Date.now() + "-" + idx,
+        discipline: DISCIPLINES.includes(item.discipline) ? item.discipline : "General Medicine",
+        science: GEMINI_SCIENCES.includes(item.science) ? item.science : "Clinical Reasoning & Diagnostics",
+        stem: item.stem.trim(),
+        options: item.options.map(o => o.trim()),
+        answer,
+        rationale: (typeof item.rationale === "string" && item.rationale.trim()) || "Gemini-generated RACP MCQ."
+      });
+      added++;
+    });
+    if (!added) throw new Error("Gemini returned malformed questions; nothing was saved.");
+
+    localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
+    loadState();
+    updateStats();
+    resetQueueAndRender();
+    alert(`Added ${added} Gemini-generated MCQs to your running question bank! They are saved on this device and can be practised like any other question.`);
+  } catch (err) {
+    alert("Could not generate questions: " + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = originalLabel; }
+  }
 }
 
 function nextQuestion() {

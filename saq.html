@@ -773,7 +773,7 @@ function init() {
     completedIds = new Set();
   }
 
-  const savedKey = localStorage.getItem("gemini_api_key") || "";
+  const savedKey = localStorage.getItem("gemini_api_key") || localStorage.getItem("racp_gemini_api_key") || "";
   document.getElementById("gemini-api-key").value = savedKey;
 
   refreshFilters();
@@ -1032,7 +1032,7 @@ function toggleApiDrawer() {
 
 function saveApiKey() {
   const key = document.getElementById("gemini-api-key").value.trim();
-  localStorage.setItem("gemini_api_key", key);
+  localStorage.setItem("gemini_api_key", key); localStorage.setItem("racp_gemini_api_key", key);
   toggleApiDrawer();
 }
 
@@ -1091,7 +1091,7 @@ async function askGemini() {
   const userText = inputEl.value.trim();
   if (!userText) return;
 
-  const apiKey = (localStorage.getItem("gemini_api_key") || "").trim();
+  const apiKey = (localStorage.getItem("gemini_api_key") || localStorage.getItem("racp_gemini_api_key") || "").trim();
   if (!apiKey) {
     appendChatBubble("user", userText);
     appendChatBubble("ai", "No Gemini API key saved yet. Click 'Gemini API Key' in the header to add a free Google AI Studio key for direct replies, or click 'Copy & Open in Gemini Web' above to paste this question directly into Gemini.");
@@ -1110,7 +1110,7 @@ async function askGemini() {
   chatHistory.push({ role: "user", parts: [{ text: contextualPrompt }] });
 
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1137,7 +1137,7 @@ async function askGemini() {
 
 // Endless Generator: Appends 5 new RACP-aligned Anatomy SAQs using Gemini API
 async function generateMoreWithGemini(sourceView) {
-  const apiKey = (localStorage.getItem("gemini_api_key") || "").trim();
+  const apiKey = (localStorage.getItem("gemini_api_key") || localStorage.getItem("racp_gemini_api_key") || "").trim();
   const activeRegion = sourceView === "feed"
     ? document.getElementById("feed-region-filter").value
     : document.getElementById("region-filter").value;
@@ -1164,7 +1164,7 @@ async function generateMoreWithGemini(sourceView) {
   const existingPrompts = saqs.slice(0, 25).map(q => q.prompt).join(" | ");
 
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
