@@ -182,7 +182,12 @@
 
   async function pull() {
     const remote = await fetchRemote();
-    if (remote.missing) return false;
+    if (remote.missing) {
+      // First ever sync: no cloud file yet, so queue all existing local data for the first push
+      tracked.forEach(k => { if (localStorage.getItem(k) != null) dirty[k] = true; });
+      updateUi();
+      return false;
+    }
     let changed = false;
     tracked.forEach(k => {
       const sec = remote.sections[k];
@@ -212,14 +217,15 @@
   async function syncNow() {
     if (busy) return;
     busy = true; lastError = ""; updateUi();
+    let hadPending = false;
     try {
       await pull();
-      if (Object.keys(dirty).length) await pushDirty();
+      hadPending = Object.keys(dirty).length > 0;
+      if (hadPending) await pushDirty();
     } catch (err) {
       lastError = err.message;
     }
     busy = false;
-    const hadPending = Object.keys(dirty).length > 0;
     updateUi();
     // Explicit feedback so the button never feels dead
     if (lastError) {
