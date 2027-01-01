@@ -292,6 +292,16 @@
       '<button data-ss="save" style="flex:1;padding:8px 10px;border:0;border-radius:6px;background:#FFDBC4;color:#2c3e50;font-weight:700;cursor:pointer;">Save &amp; sync</button>' +
       '<button data-ss="now" style="flex:1;padding:8px 10px;border:1px solid #c4e3d0;border-radius:6px;background:#eff8f2;color:#2c3e50;cursor:pointer;">Sync now</button>' +
       '<button data-ss="remove" style="padding:8px 10px;border:1px solid #c4e3d0;border-radius:6px;background:#fff;color:#b91c1c;cursor:pointer;">Remove token</button>' +
+      '</div>' +
+      '<hr style="border:0;border-top:1px solid #c4e3d0;margin:16px 0 12px;" />' +
+      '<strong style="font-size:14px;display:block;margin-bottom:4px;">Gemini API Key</strong>' +
+      '<p style="margin:0 0 8px;color:#5d6d7e;font-size:12px;">Stored locally in this browser only &mdash; never synced to GitHub.</p>' +
+      '<input data-ss="gemini-key" type="password" placeholder="Gemini API Key (AIza...)" ' +
+      'style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #c4e3d0;border-radius:6px;margin-bottom:6px;" />' +
+      '<p data-ss="gemini-status" style="margin:0 0 8px;font-size:12px;color:#3f7b5b;min-height:1em;"></p>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+      '<button data-ss="gemini-remove" style="padding:7px 10px;border:1px solid #c4e3d0;border-radius:6px;background:#fff;color:#b91c1c;cursor:pointer;">Remove key</button>' +
+      '<button data-ss="gemini-save" style="padding:7px 14px;border:0;border-radius:6px;background:#FFDBC4;color:#2c3e50;font-weight:700;cursor:pointer;">Save key</button>' +
       '</div></div>';
     document.body.appendChild(backdrop);
 
@@ -308,6 +318,25 @@
       backdrop.querySelector('[data-ss="token"]').value = "";
       updateUi();
     });
+    backdrop.querySelector('[data-ss="gemini-save"]').addEventListener("click", () => {
+      const key = backdrop.querySelector('[data-ss="gemini-key"]').value.trim();
+      const status = backdrop.querySelector('[data-ss="gemini-status"]');
+      if (!key) {
+        localStorage.removeItem("gemini_api_key");
+        localStorage.removeItem("racp_gemini_api_key");
+        status.textContent = "Key removed.";
+      } else {
+        origSetItem.call(localStorage, "gemini_api_key", key);
+        localStorage.removeItem("racp_gemini_api_key");
+        status.textContent = "Gemini API key saved locally.";
+      }
+    });
+    backdrop.querySelector('[data-ss="gemini-remove"]').addEventListener("click", () => {
+      localStorage.removeItem("gemini_api_key");
+      localStorage.removeItem("racp_gemini_api_key");
+      backdrop.querySelector('[data-ss="gemini-key"]').value = "";
+      backdrop.querySelector('[data-ss="gemini-status"]').textContent = "Key removed.";
+    });
 
     ui = { btn, cloud, backdrop };
   }
@@ -315,6 +344,11 @@
   function openModal() {
     if (!ui.backdrop) return;
     ui.backdrop.querySelector('[data-ss="token"]').value = getToken();
+    const gKey = (localStorage.getItem("gemini_api_key") || localStorage.getItem("racp_gemini_api_key") || "").trim();
+    const gInput = ui.backdrop.querySelector('[data-ss="gemini-key"]');
+    const gStatus = ui.backdrop.querySelector('[data-ss="gemini-status"]');
+    if (gInput) gInput.value = gKey;
+    if (gStatus) gStatus.textContent = gKey ? "A key is currently saved." : "";
     ui.backdrop.style.display = "flex";
     updateUi();
   }

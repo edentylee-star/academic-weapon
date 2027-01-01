@@ -605,7 +605,7 @@
 
   <header class="page-header">
     <h1 id="page-title">questions</h1>
-    <img src="WAAHHH.gif" alt="" aria-hidden="true">
+    <img src="Cinna%20gifs/WAAHHH.gif" alt="" aria-hidden="true">
   </header>
 
   <!-- Summary KPIs -->
@@ -670,7 +670,7 @@
 
     <div class="session-start-row">
       <small id="matching-question-count" aria-live="polite"></small>
-      <button class="btn btn-pink session-start-button" id="start-session-btn" onclick="startQuestionSession()">start questions <img src="OK.gif" alt="" aria-hidden="true"></button>
+      <button class="btn btn-pink session-start-button" id="start-session-btn" onclick="startQuestionSession()">start questions <img src="Cinna%20gifs/OK.gif" alt="" aria-hidden="true"></button>
     </div>
   </div>
 
@@ -763,11 +763,14 @@
     </div>
     <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--blue-soft);margin-bottom:14px;">
       <label for="import-mcq-file" style="display:block;font-weight:700;font-size:0.78rem;margin-bottom:6px;">Import from text file (.txt, .csv, .tsv, .md, .json)</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <input type="file" id="import-mcq-file" accept=".txt,.csv,.tsv,.md,.json,text/plain,text/csv,text/tab-separated-values,text/markdown,application/json" style="flex:1;min-width:180px;background:#fff;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:0.78rem;">
-        <button class="btn btn-pink" type="button" id="import-mcq-btn" onclick="importMCQsFromFile()">Import File</button>
+      <div style="display:grid;gap:8px;">
+        <input type="text" id="import-mcq-origin" list="origin-suggestions" placeholder="Origin / Source (e.g. BPT Anki, PassMedicine — optional, defaults to filename)">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="file" id="import-mcq-file" accept=".txt,.csv,.tsv,.md,.json,text/plain,text/csv,text/tab-separated-values,text/markdown,application/json" style="flex:1;min-width:180px;background:#fff;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:0.78rem;">
+          <button class="btn btn-pink" type="button" id="import-mcq-btn" onclick="importMCQsFromFile()">Import File</button>
+        </div>
       </div>
-      <div id="import-mcq-status" style="font-size:0.72rem;color:var(--muted);margin-top:6px;" aria-live="polite">Uses Origin / Source below (or the filename if blank). Supports JSON arrays directly, or uses Gemini to parse any text/Anki export.</div>
+      <div id="import-mcq-status" style="font-size:0.72rem;color:var(--muted);margin-top:6px;" aria-live="polite">Supports JSON arrays directly, or uses Gemini to parse any text/Anki export.</div>
     </div>
     <div class="form-grid">
       <div id="new-meta-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -2402,7 +2405,7 @@ async function importMCQsFromFile() {
     return;
   }
 
-  const originInput = (document.getElementById("new-origin")?.value || "").trim();
+  const originInput = (document.getElementById("import-mcq-origin")?.value || document.getElementById("new-origin")?.value || "").trim();
   const originLabel = originInput || file.name.replace(/\.[^.]+$/, "") || "Imported";
   const defaultDisc = document.getElementById("new-disc").value || getActiveDisciplines()[0];
   const hasSciences = getActiveSciences().length > 0;
