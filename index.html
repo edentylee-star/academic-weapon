@@ -430,6 +430,7 @@ Return ONLY a valid JSON array of ${starterCount} objects with keys: "discipline
                                 science: subcategories.length
                                     ? (subcategories.includes(item.science) ? item.science : subcategories[0])
                                     : "",
+                                origin: "Gemini",
                                 stem: item.stem.trim(),
                                 options: item.options.map(o => o.trim()),
                                 answer,

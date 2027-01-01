@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RACP Basic Training MCQ Question Bank</title>
+<title>mcq</title>
 <style>
   :root {
     --blue: #B4E3F8;
@@ -287,6 +287,7 @@
   }
   .tag-disc { background: var(--blue-soft); color: #0369a1; border: 1px solid #bae6fd; }
   .tag-sci { background: var(--pink-soft); color: #9d174d; border: 1px solid #fbcfe8; }
+  .tag-origin { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
   .q-stem {
     font-size: 0.936rem;
     color: #0f172a;
@@ -676,6 +677,7 @@
   <div class="below-controls">
     <div class="utility-actions">
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
+      <button class="btn btn-white" onclick="openHistoryModal()">Previous Questions</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">Export Progress PDF</button>
       <button class="btn btn-white" id="delete-deck-btn" style="display:none;color:#b91c1c !important;" onclick="deleteCurrentDeck()">Delete Deck</button>
     </div>
@@ -801,10 +803,42 @@
           <input type="text" id="new-rat" placeholder="Explanation & guideline reference...">
         </div>
       </div>
+      <div>
+        <label for="new-origin">Origin / Source</label>
+        <input type="text" id="new-origin" list="origin-suggestions" placeholder="e.g. BPT Anki, Gemini, PassMedicine...">
+        <datalist id="origin-suggestions">
+          <option value="BPT Anki"></option>
+          <option value="Gemini"></option>
+          <option value="PassMedicine"></option>
+          <option value="RACP Knowledge Guides"></option>
+          <option value="Custom"></option>
+        </datalist>
+      </div>
       <div style="display:flex;justify-content:flex-end;">
         <button class="btn btn-pink" onclick="saveCustomMCQ()">Save to Question Bank</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Previous Questions Modal -->
+<div class="modal-backdrop no-print" id="history-modal" onclick="if (event.target === this) closeHistoryModal()">
+  <div class="modal" style="max-width:860px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2>Previous Questions</h2>
+      <button class="btn btn-white" onclick="closeHistoryModal()">&#10005;</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 190px;gap:8px;margin-bottom:12px;">
+      <input type="text" id="history-search" placeholder="Search questions, disciplines, origins, or rationales..." oninput="renderHistoryList()">
+      <select id="history-filter" onchange="renderHistoryList()">
+        <option value="answered">All answered</option>
+        <option value="incorrect">Incorrect only</option>
+        <option value="correct">Correct only</option>
+        <option value="all">All bank questions</option>
+      </select>
+    </div>
+    <div id="history-count" style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;"></div>
+    <div id="history-list" style="display:flex;flex-direction:column;gap:12px;"></div>
   </div>
 </div>
 
@@ -1401,7 +1435,7 @@ function applyDeckChrome() {
       if (sciSelect) sciSelect.value = "ALL";
     }
   } else {
-    document.title = "RACP Basic Training MCQ Question Bank";
+    document.title = "mcq";
     if (titleEl) titleEl.textContent = "questions";
     if (deleteBtn) deleteBtn.style.display = "none";
   }
@@ -1527,7 +1561,11 @@ document.addEventListener("click", e => {
   }
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") toggleDisciplineMenu(false);
+  if (e.key === "Escape") {
+    toggleDisciplineMenu(false);
+    closeHistoryModal();
+    closeModal();
+  }
 });
 
 function populateDropdowns() {
@@ -1805,11 +1843,13 @@ function renderCurrentQuestion() {
   }
 
   const q = queue[currentIndex];
+  const originLabel = getQuestionOrigin(q);
 
   container.innerHTML = `
     <div class="q-meta">
       <span class="tag tag-disc">${q.discipline}</span>
       ${q.science ? `<span class="tag tag-sci">${q.science}</span>` : ""}
+      <span class="tag tag-origin">${escapeHtml(originLabel)}</span>
       <span class="tag">Question ${currentIndex + 1} of ${queue.length}</span>
     </div>
 
@@ -1876,7 +1916,19 @@ document.addEventListener("keydown", e => {
     return;
   }
 
-  const idx = OPTION_SHORTCUT_KEYS[e.key.toLowerCase()];
+  const key = e.key.toLowerCase();
+  if (key === "g") {
+    e.preventDefault();
+    toggleGeminiTutor();
+    return;
+  }
+  if (key === "c") {
+    e.preventDefault();
+    toggleCalculator();
+    return;
+  }
+
+  const idx = OPTION_SHORTCUT_KEYS[key];
   if (idx === undefined) return;
   const btn = document.getElementById("opt-" + idx);
   if (!btn || btn.disabled) return;
@@ -2073,6 +2125,7 @@ async function generateGeminiMCQsBatch(totalCount, selectedDiscs, sciFilter) {
         ...(activeDeck ? { deckId: activeDeck.id } : {}),
         discipline: resolvedDiscipline,
         science: resolvedScience,
+        origin: "Gemini",
         stem: item.stem.trim(),
         options: item.options.map(o => o.trim()),
         answer,
@@ -2230,6 +2283,100 @@ function calculatorPress(key) {
   }
 }
 
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getQuestionOrigin(q) {
+  if (q && typeof q.origin === "string" && q.origin.trim()) return q.origin.trim();
+  const id = String((q && q.id) || "");
+  if (id.includes("gemini-")) return "Gemini";
+  if (id.includes("custom-")) return "Custom";
+  return "Built-in Bank";
+}
+
+function openHistoryModal() {
+  renderHistoryList();
+  document.getElementById("history-modal").classList.add("open");
+}
+
+function closeHistoryModal() {
+  document.getElementById("history-modal").classList.remove("open");
+}
+
+function renderHistoryList() {
+  const listEl = document.getElementById("history-list");
+  const countEl = document.getElementById("history-count");
+  if (!listEl || !countEl) return;
+
+  const query = (document.getElementById("history-search")?.value || "").trim().toLowerCase();
+  const mode = document.getElementById("history-filter")?.value || "answered";
+
+  const items = questions
+    .map(q => ({ q, p: progress[q.id] || null }))
+    .filter(({ q, p }) => {
+      const hasAttempts = p && (p.attempts || 0) > 0;
+      if (mode === "answered" && !hasAttempts) return false;
+      if (mode === "incorrect" && (!hasAttempts || p.lastUserOption === q.answer)) return false;
+      if (mode === "correct" && (!hasAttempts || p.lastUserOption !== q.answer)) return false;
+      if (query) {
+        const hay = `${q.discipline} ${q.science || ""} ${getQuestionOrigin(q)} ${q.stem} ${q.rationale || ""}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const ta = a.p && a.p.lastAnsweredAt ? Date.parse(a.p.lastAnsweredAt) : 0;
+      const tb = b.p && b.p.lastAnsweredAt ? Date.parse(b.p.lastAnsweredAt) : 0;
+      return tb - ta;
+    });
+
+  countEl.textContent = `${items.length} question${items.length === 1 ? "" : "s"} shown`;
+
+  if (!items.length) {
+    listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);border:1px solid var(--border);border-radius:10px;">No matching questions yet.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = items.map(({ q, p }) => {
+    const hasAttempts = p && (p.attempts || 0) > 0;
+    const isCorrect = hasAttempts && p.lastUserOption === q.answer;
+    const statusBadge = !hasAttempts
+      ? `<span class="tag" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">UNANSWERED</span>`
+      : isCorrect
+        ? `<span class="tag" style="background:#dcfce7;color:#166534;border:1px solid #86efac;">CORRECT</span>`
+        : `<span class="tag" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">INCORRECT</span>`;
+    const userText = hasAttempts && p.lastUserOption !== undefined && q.options[p.lastUserOption] !== undefined
+      ? `${String.fromCharCode(65 + p.lastUserOption)}. ${escapeHtml(q.options[p.lastUserOption])}`
+      : "";
+    const correctText = `${String.fromCharCode(65 + q.answer)}. ${escapeHtml(q.options[q.answer])}`;
+    const whenText = hasAttempts && p.lastAnsweredAt
+      ? new Date(p.lastAnsweredAt).toLocaleString()
+      : "";
+
+    return `
+      <div style="border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:#fff;">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;">
+          <span class="tag tag-disc">${escapeHtml(q.discipline)}</span>
+          ${q.science ? `<span class="tag tag-sci">${escapeHtml(q.science)}</span>` : ""}
+          <span class="tag tag-origin">${escapeHtml(getQuestionOrigin(q))}</span>
+          ${statusBadge}
+          ${hasAttempts ? `<span style="font-size:0.72rem;color:var(--muted);margin-left:auto;">${p.correct || 0}/${p.attempts} correct${whenText ? ` &bull; ${escapeHtml(whenText)}` : ""}</span>` : ""}
+        </div>
+        <div style="font-weight:600;font-size:0.86rem;margin-bottom:8px;white-space:pre-line;">${escapeHtml(q.stem)}</div>
+        ${userText ? `<div style="font-size:0.8rem;margin-bottom:4px;"><strong>Your last answer:</strong> ${userText}</div>` : ""}
+        <div style="font-size:0.8rem;color:#15803d;margin-bottom:6px;"><strong>Correct answer:</strong> ${correctText}</div>
+        <div style="font-size:0.78rem;color:#334155;"><strong>Rationale:</strong> ${escapeHtml(q.rationale || "")}</div>
+      </div>
+    `;
+  }).join("");
+}
+
 function openModal() {
   document.getElementById("add-modal").classList.add("open");
 }
@@ -2244,12 +2391,14 @@ function saveCustomMCQ() {
     alert("Please complete the question stem and all four options.");
     return;
   }
+  const origin = (document.getElementById("new-origin")?.value || "").trim() || "Custom";
   const hasSciences = getActiveSciences().length > 0;
   const newItem = {
     id: (activeDeck ? activeDeck.id + "-custom-" : "custom-") + Date.now(),
     ...(activeDeck ? { deckId: activeDeck.id } : {}),
     discipline: document.getElementById("new-disc").value,
     science: hasSciences ? document.getElementById("new-sci").value : "",
+    origin,
     stem,
     options: opts,
     answer: parseInt(document.getElementById("new-ans").value, 10),
@@ -2314,7 +2463,7 @@ function exportProgressPDF() {
     return `
       <div class="print-item">
         <div style="font-size:0.738rem;color:#475569;margin-bottom:4px;">
-          <strong>#${i + 1} &bull; ${q.discipline}</strong>${q.science ? ` | ${q.science}` : ""} |
+          <strong>#${i + 1} &bull; ${q.discipline}</strong>${q.science ? ` | ${q.science}` : ""} | ${escapeHtml(getQuestionOrigin(q))} |
           <span class="${isCorrect ? "print-badge-ok" : "print-badge-err"}">${isCorrect ? "CORRECT" : "INCORRECT"}</span>
           (Attempts: ${p.attempts})
         </div>
