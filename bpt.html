@@ -655,6 +655,13 @@
       </div>
 
       <div class="control-group">
+        <label for="filter-origin">Filter by Origin</label>
+        <select id="filter-origin" onchange="resetQueueAndRender()">
+          <option value="ALL">All Origins</option>
+        </select>
+      </div>
+
+      <div class="control-group">
         <label for="session-question-count">Questions per session</label>
         <input type="number" id="session-question-count" min="1" max="30" value="10">
       </div>
@@ -677,7 +684,8 @@
   <div class="below-controls">
     <div class="utility-actions">
       <button class="btn btn-pink" onclick="openModal()">+ Add / Import MCQ</button>
-      <button class="btn btn-white" onclick="openHistoryModal()">Previous Questions</button>
+      <button class="btn btn-white" onclick="openHistoryModal('all')">Browse Questions</button>
+      <button class="btn btn-white" onclick="openHistoryModal('answered')">Previous Questions</button>
       <button class="btn btn-dark" onclick="exportProgressPDF()">Export Progress PDF</button>
       <button class="btn btn-white" id="delete-deck-btn" style="display:none;color:#b91c1c !important;" onclick="deleteCurrentDeck()">Delete Deck</button>
     </div>
@@ -840,8 +848,11 @@
       <h2>Previous Questions</h2>
       <button class="btn btn-white" onclick="closeHistoryModal()">&#10005;</button>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 190px;gap:8px;margin-bottom:12px;">
+    <div style="display:grid;grid-template-columns:1fr 170px 170px;gap:8px;margin-bottom:12px;">
       <input type="text" id="history-search" placeholder="Search questions, disciplines, origins, or rationales..." oninput="renderHistoryList()">
+      <select id="history-origin-filter" onchange="renderHistoryList()">
+        <option value="ALL">All origins</option>
+      </select>
       <select id="history-filter" onchange="renderHistoryList()">
         <option value="answered">All answered</option>
         <option value="incorrect">Incorrect only</option>
@@ -1463,6 +1474,16 @@ function safeReadJson(key, fallback) {
   }
 }
 
+function safeWriteJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (e) {
+    console.warn(`Could not save localStorage key "${key}":`, e);
+    return false;
+  }
+}
+
 function loadState() {
   loadActiveDeck();
   applyDeckChrome();
@@ -1474,16 +1495,18 @@ function loadState() {
   }
   let savedCustom = safeReadJson("racp_custom_mcqs", []);
   if (!Array.isArray(savedCustom)) savedCustom = [];
-  if (!localStorage.getItem("racp_purged_gg_eim_v1")) {
+  let purged = false;
+  try { purged = !!localStorage.getItem("racp_purged_gg_eim_v1"); } catch (e) {}
+  if (!purged) {
     const cleaned = savedCustom.filter(q => {
       const origin = String((q && q.origin) || "").toLowerCase();
       return !origin.includes("good guys") && !origin.includes("essentials of internal");
     });
     if (cleaned.length !== savedCustom.length) {
       savedCustom = cleaned;
-      localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
+      safeWriteJson("racp_custom_mcqs", savedCustom);
     }
-    localStorage.setItem("racp_purged_gg_eim_v1", "1");
+    try { localStorage.setItem("racp_purged_gg_eim_v1", "1"); } catch (e) {}
   }
   const overrides = safeReadJson("racp_question_overrides", {});
   const deletedList = safeReadJson("racp_deleted_mcqs", []);
@@ -1653,6 +1676,22 @@ function populateDropdowns() {
   });
 
   updateDisciplineLabel();
+  populateOriginFilter();
+}
+
+function populateOriginFilter() {
+  const originSelect = document.getElementById("filter-origin");
+  if (!originSelect) return;
+  const previous = originSelect.value || "ALL";
+  const origins = [...new Set(questions.map(q => getQuestionOrigin(q)))].sort((a, b) => a.localeCompare(b));
+  originSelect.innerHTML = '<option value="ALL">All Origins</option>';
+  origins.forEach(origin => {
+    const opt = document.createElement("option");
+    opt.value = origin;
+    opt.textContent = origin;
+    originSelect.appendChild(opt);
+  });
+  originSelect.value = origins.includes(previous) ? previous : "ALL";
 }
 
 function configureSessionView() {
@@ -1661,7 +1700,9 @@ function configureSessionView() {
   document.body.classList.add("quiz-view");
   const discipline = sessionParams.get("discipline");
   const science = sessionParams.get("science");
+  const originParam = sessionParams.get("origin");
   const scienceFilter = document.getElementById("filter-science");
+  const originSelect = document.getElementById("filter-origin");
   const activeDiscs = getActiveDisciplines();
   if (discipline && discipline !== "ALL") {
     const parsed = discipline.split("|").filter(d => activeDiscs.includes(d));
@@ -1669,6 +1710,9 @@ function configureSessionView() {
   }
   if (Array.from(scienceFilter.options).some(option => option.value === science)) {
     scienceFilter.value = science;
+  }
+  if (originSelect && originParam && Array.from(originSelect.options).some(option => option.value === originParam)) {
+    originSelect.value = originParam;
   }
 
   const requestedLimit = Number.parseInt(sessionParams.get("count") || "10", 10);
@@ -1692,9 +1736,11 @@ function buildQueue() {
   const allDiscs = isAllDisciplinesSelected(selectedDiscs);
   const hasSciences = getActiveSciences().length > 0;
   const sciFilter = hasSciences ? document.getElementById("filter-science").value : "ALL";
+  const originFilter = document.getElementById("filter-origin")?.value || "ALL";
   let filtered = selectedDiscs.length === 0 ? [] : questions.filter(q => {
     if (!allDiscs && !selectedDiscs.includes(q.discipline)) return false;
     if (hasSciences && sciFilter !== "ALL" && q.science !== sciFilter) return false;
+    if (originFilter !== "ALL" && getQuestionOrigin(q) !== originFilter) return false;
     return true;
   });
 
@@ -2352,7 +2398,27 @@ function getQuestionOrigin(q) {
   return "Built-in Bank";
 }
 
-function openHistoryModal() {
+function populateHistoryOriginFilter() {
+  const originEl = document.getElementById("history-origin-filter");
+  if (!originEl) return;
+  const previous = originEl.value || "ALL";
+  const origins = [...new Set(questions.map(q => getQuestionOrigin(q)))].sort((a, b) => a.localeCompare(b));
+  originEl.innerHTML = '<option value="ALL">All origins</option>';
+  origins.forEach(origin => {
+    const opt = document.createElement("option");
+    opt.value = origin;
+    opt.textContent = origin;
+    originEl.appendChild(opt);
+  });
+  originEl.value = origins.includes(previous) ? previous : "ALL";
+}
+
+function openHistoryModal(defaultFilter) {
+  const filterEl = document.getElementById("history-filter");
+  const titleEl = document.querySelector("#history-modal h2");
+  if (filterEl && defaultFilter) filterEl.value = defaultFilter;
+  if (titleEl) titleEl.textContent = defaultFilter === "all" ? "Browse Questions" : "Previous Questions";
+  populateHistoryOriginFilter();
   renderHistoryList();
   document.getElementById("history-modal").classList.add("open");
 }
@@ -2367,17 +2433,20 @@ function renderHistoryList() {
   if (!listEl || !countEl) return;
 
   const query = (document.getElementById("history-search")?.value || "").trim().toLowerCase();
+  const originFilter = document.getElementById("history-origin-filter")?.value || "ALL";
   const mode = document.getElementById("history-filter")?.value || "answered";
 
   const items = questions
     .map(q => ({ q, p: progress[q.id] || null }))
     .filter(({ q, p }) => {
+      const origin = getQuestionOrigin(q);
+      if (originFilter !== "ALL" && origin !== originFilter) return false;
       const hasAttempts = p && (p.attempts || 0) > 0;
       if (mode === "answered" && !hasAttempts) return false;
       if (mode === "incorrect" && (!hasAttempts || p.lastUserOption === q.answer)) return false;
       if (mode === "correct" && (!hasAttempts || p.lastUserOption !== q.answer)) return false;
       if (query) {
-        const hay = `${q.discipline} ${q.science || ""} ${getQuestionOrigin(q)} ${q.stem} ${q.rationale || ""}`.toLowerCase();
+        const hay = `${q.discipline} ${q.science || ""} ${origin} ${q.stem} ${q.rationale || ""}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
@@ -2569,7 +2638,15 @@ async function importMCQsFromFile() {
   const activeSciences = getActiveSciences();
   const storageKey = activeDeck ? "custom_deck_mcqs" : "racp_custom_mcqs";
   const savedCustom = JSON.parse(localStorage.getItem(storageKey) || "[]");
-  const seenStems = new Set(questions.map(q => q.stem.trim().toLowerCase().slice(0, 80)));
+  const normalizeStem = s => String(s || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .slice(0, 120);
+  const seenStems = new Set([
+    ...questions.map(q => normalizeStem(q.stem)),
+    ...savedCustom.map(q => normalizeStem(q && q.stem))
+  ].filter(Boolean));
 
   function appendValidItems(items, batchTag) {
     let added = 0;
@@ -2584,8 +2661,8 @@ async function importMCQsFromFile() {
         : parseInt(item.answer, 10);
       if (!Number.isInteger(answer) || answer < 0 || answer > 3) { skipped++; return; }
 
-      const stemKey = item.stem.trim().toLowerCase().slice(0, 80);
-      if (seenStems.has(stemKey)) { skipped++; return; }
+      const stemKey = normalizeStem(item.stem);
+      if (!stemKey || seenStems.has(stemKey)) { skipped++; return; }
       seenStems.add(stemKey);
 
       savedCustom.push({
@@ -2694,6 +2771,7 @@ async function importMCQsFromFile() {
     }
 
     fileInput.value = "";
+    populateOriginFilter();
     const skipNote = totalSkipped ? ` (${totalSkipped} duplicate/invalid skipped)` : "";
     if (statusEl) statusEl.textContent = `Imported ${totalImported} question${totalImported === 1 ? "" : "s"} tagged as "${originLabel}"${skipNote}.`;
     alert(`Imported ${totalImported} question${totalImported === 1 ? "" : "s"} tagged as "${originLabel}"${skipNote}!`);
