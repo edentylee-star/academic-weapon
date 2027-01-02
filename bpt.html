@@ -754,14 +754,14 @@
   </div>
 </section>
 
-<!-- Add / Import Modal -->
-<div class="modal-backdrop no-print" id="add-modal">
+<!-- Add / Import / Edit Modal -->
+<div class="modal-backdrop no-print" id="add-modal" onclick="if (event.target === this) closeModal()">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h2>Add / Import MCQ</h2>
+      <h2 id="add-modal-title">Add / Import MCQ</h2>
       <button class="btn btn-white" onclick="closeModal()">&#10005;</button>
     </div>
-    <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--blue-soft);margin-bottom:14px;">
+    <div id="import-mcq-section" style="padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--blue-soft);margin-bottom:14px;">
       <label for="import-mcq-file" style="display:block;font-weight:700;font-size:0.78rem;margin-bottom:6px;">Import from text file (.txt, .csv, .tsv, .md, .json)</label>
       <div style="display:grid;gap:8px;">
         <input type="text" id="import-mcq-origin" list="origin-suggestions" placeholder="Origin / Source (e.g. BPT Anki, PassMedicine — optional, defaults to filename)">
@@ -825,8 +825,9 @@
           <option value="Custom"></option>
         </datalist>
       </div>
-      <div style="display:flex;justify-content:flex-end;">
-        <button class="btn btn-pink" onclick="saveCustomMCQ()">Save to Question Bank</button>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn btn-white" type="button" id="delete-mcq-modal-btn" style="display:none;color:#b91c1c !important;" onclick="deleteCurrentEditingMCQ()">Delete Question</button>
+        <button class="btn btn-pink" type="button" id="save-mcq-modal-btn" onclick="saveCustomMCQ()">Save to Question Bank</button>
       </div>
     </div>
   </div>
@@ -1452,16 +1453,27 @@ function applyDeckChrome() {
   }
 }
 
+function safeReadJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    console.warn(`Resetting unreadable localStorage key "${key}":`, e);
+    return fallback;
+  }
+}
+
 function loadState() {
   loadActiveDeck();
   applyDeckChrome();
   if (activeDeck) {
-    const allDeckMCQs = JSON.parse(localStorage.getItem("custom_deck_mcqs") || "[]");
-    questions = allDeckMCQs.filter(q => q && q.deckId === activeDeck.id);
-    progress = JSON.parse(localStorage.getItem("custom_deck_progress") || "{}");
+    const allDeckMCQs = safeReadJson("custom_deck_mcqs", []);
+    questions = Array.isArray(allDeckMCQs) ? allDeckMCQs.filter(q => q && q.deckId === activeDeck.id) : [];
+    progress = safeReadJson("custom_deck_progress", {});
     return;
   }
-  let savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+  let savedCustom = safeReadJson("racp_custom_mcqs", []);
+  if (!Array.isArray(savedCustom)) savedCustom = [];
   if (!localStorage.getItem("racp_purged_gg_eim_v1")) {
     const cleaned = savedCustom.filter(q => {
       const origin = String((q && q.origin) || "").toLowerCase();
@@ -1473,8 +1485,22 @@ function loadState() {
     }
     localStorage.setItem("racp_purged_gg_eim_v1", "1");
   }
-  questions = [...DEFAULT_QUESTIONS, ...savedCustom];
-  progress = JSON.parse(localStorage.getItem("racp_srs_progress") || "{}");
+  const overrides = safeReadJson("racp_question_overrides", {});
+  const deletedList = safeReadJson("racp_deleted_mcqs", []);
+  const deletedSet = new Set(Array.isArray(deletedList) ? deletedList : []);
+  const mergedDefaults = DEFAULT_QUESTIONS
+    .filter(q => !deletedSet.has(q.id))
+    .map(q => (overrides && overrides[q.id] ? { ...q, ...overrides[q.id], id: q.id } : q));
+  const filteredCustom = savedCustom.filter(q => q && !deletedSet.has(q.id));
+  const seenLocalStems = new Set(mergedDefaults.map(q => String(q.stem || "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 90)));
+  const dedupedCustom = filteredCustom.filter(q => {
+    const key = String(q.stem || "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 90);
+    if (!key || seenLocalStems.has(key)) return false;
+    seenLocalStems.add(key);
+    return true;
+  });
+  questions = [...mergedDefaults, ...dedupedCustom];
+  progress = safeReadJson("racp_srs_progress", {});
   let removedScheduleData = false;
   Object.values(progress).forEach(entry => {
     if (!entry || typeof entry !== "object") return;
@@ -1873,6 +1899,10 @@ function renderCurrentQuestion() {
       ${q.science ? `<span class="tag tag-sci">${q.science}</span>` : ""}
       <span class="tag tag-origin">${escapeHtml(originLabel)}</span>
       <span class="tag">Question ${currentIndex + 1} of ${queue.length}</span>
+      <span style="margin-left:auto;display:inline-flex;gap:6px;">
+        <button class="btn btn-white" type="button" style="padding:3px 9px;font-size:0.68rem;" onclick="openEditModal(queue[currentIndex].id)">Edit</button>
+        <button class="btn btn-white" type="button" style="padding:3px 9px;font-size:0.68rem;color:#b91c1c !important;" onclick="deleteQuestion(queue[currentIndex].id)">Delete</button>
+      </span>
     </div>
 
     <div class="q-stem">${q.stem}</div>
@@ -2388,7 +2418,11 @@ function renderHistoryList() {
           ${q.science ? `<span class="tag tag-sci">${escapeHtml(q.science)}</span>` : ""}
           <span class="tag tag-origin">${escapeHtml(getQuestionOrigin(q))}</span>
           ${statusBadge}
-          ${hasAttempts ? `<span style="font-size:0.72rem;color:var(--muted);margin-left:auto;">${p.correct || 0}/${p.attempts} correct${whenText ? ` &bull; ${escapeHtml(whenText)}` : ""}</span>` : ""}
+          <span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;">
+            ${hasAttempts ? `<span style="font-size:0.72rem;color:var(--muted);">${p.correct || 0}/${p.attempts} correct${whenText ? ` &bull; ${escapeHtml(whenText)}` : ""}</span>` : ""}
+            <button class="btn btn-white" type="button" style="padding:3px 9px;font-size:0.68rem;" data-edit-id="${escapeHtml(q.id)}" onclick="openEditModal(this.dataset.editId)">Edit</button>
+            <button class="btn btn-white" type="button" style="padding:3px 9px;font-size:0.68rem;color:#b91c1c !important;" data-delete-id="${escapeHtml(q.id)}" onclick="deleteQuestion(this.dataset.deleteId)">Delete</button>
+          </span>
         </div>
         <div style="font-weight:600;font-size:0.86rem;margin-bottom:8px;white-space:pre-line;">${escapeHtml(q.stem)}</div>
         ${userText ? `<div style="font-size:0.8rem;margin-bottom:4px;"><strong>Your last answer:</strong> ${userText}</div>` : ""}
@@ -2399,11 +2433,102 @@ function renderHistoryList() {
   }).join("");
 }
 
+let editingQuestionId = null;
+
 function openModal() {
+  editingQuestionId = null;
+  document.getElementById("add-modal-title").textContent = "Add / Import MCQ";
+  document.getElementById("import-mcq-section").style.display = "";
+  document.getElementById("save-mcq-modal-btn").textContent = "Save to Question Bank";
+  document.getElementById("delete-mcq-modal-btn").style.display = "none";
+  document.getElementById("new-stem").value = "";
+  [0, 1, 2, 3].forEach(i => { document.getElementById("new-opt" + i).value = ""; });
+  document.getElementById("new-ans").value = "0";
+  document.getElementById("new-rat").value = "";
   document.getElementById("add-modal").classList.add("open");
 }
+
+function openEditModal(questionId) {
+  const q = questions.find(item => item.id === questionId);
+  if (!q) return;
+  editingQuestionId = questionId;
+  document.getElementById("add-modal-title").textContent = "Edit MCQ";
+  document.getElementById("import-mcq-section").style.display = "none";
+  document.getElementById("save-mcq-modal-btn").textContent = "Save Changes";
+  document.getElementById("delete-mcq-modal-btn").style.display = "inline-flex";
+
+  const discSelect = document.getElementById("new-disc");
+  if (Array.from(discSelect.options).some(opt => opt.value === q.discipline)) {
+    discSelect.value = q.discipline;
+  }
+  const sciSelect = document.getElementById("new-sci");
+  if (sciSelect && q.science && Array.from(sciSelect.options).some(opt => opt.value === q.science)) {
+    sciSelect.value = q.science;
+  }
+  document.getElementById("new-stem").value = q.stem || "";
+  [0, 1, 2, 3].forEach(i => { document.getElementById("new-opt" + i).value = (q.options && q.options[i]) || ""; });
+  document.getElementById("new-ans").value = String(q.answer ?? 0);
+  document.getElementById("new-rat").value = q.rationale || "";
+  document.getElementById("new-origin").value = getQuestionOrigin(q);
+
+  document.getElementById("add-modal").classList.add("open");
+}
+
 function closeModal() {
+  editingQuestionId = null;
   document.getElementById("add-modal").classList.remove("open");
+}
+
+function deleteCurrentEditingMCQ() {
+  if (!editingQuestionId) return;
+  const idToDelete = editingQuestionId;
+  if (deleteQuestion(idToDelete)) {
+    closeModal();
+  }
+}
+
+function deleteQuestion(questionId) {
+  const q = questions.find(item => item.id === questionId);
+  if (!q) return false;
+  if (!confirm("Delete this question from your bank?")) return false;
+
+  const storageKey = activeDeck ? "custom_deck_mcqs" : "racp_custom_mcqs";
+  const savedCustom = safeReadJson(storageKey, []);
+  const nextCustom = Array.isArray(savedCustom) ? savedCustom.filter(item => item && item.id !== questionId) : [];
+  const wasCustom = nextCustom.length !== (Array.isArray(savedCustom) ? savedCustom.length : 0);
+
+  if (wasCustom) {
+    localStorage.setItem(storageKey, JSON.stringify(nextCustom));
+  } else if (!activeDeck) {
+    const deletedList = safeReadJson("racp_deleted_mcqs", []);
+    const nextDeleted = Array.isArray(deletedList) ? deletedList : [];
+    if (!nextDeleted.includes(questionId)) {
+      nextDeleted.push(questionId);
+      localStorage.setItem("racp_deleted_mcqs", JSON.stringify(nextDeleted));
+    }
+    const overrides = safeReadJson("racp_question_overrides", {});
+    if (overrides && questionId in overrides) {
+      delete overrides[questionId];
+      localStorage.setItem("racp_question_overrides", JSON.stringify(overrides));
+    }
+  }
+
+  loadState();
+  updateStats();
+
+  const qIdx = queue.findIndex(item => item.id === questionId);
+  if (qIdx >= 0) {
+    queue.splice(qIdx, 1);
+    if (currentIndex >= queue.length) currentIndex = Math.max(0, queue.length - 1);
+    answeredCurrent = false;
+  }
+
+  if (document.getElementById("history-modal")?.classList.contains("open")) {
+    renderHistoryList();
+  }
+  renderCurrentQuestion();
+  updateSessionAvailability();
+  return true;
 }
 
 function splitTextIntoChunks(text, maxChars = 9000) {
@@ -2589,9 +2714,7 @@ function saveCustomMCQ() {
   }
   const origin = (document.getElementById("new-origin")?.value || "").trim() || "Custom";
   const hasSciences = getActiveSciences().length > 0;
-  const newItem = {
-    id: (activeDeck ? activeDeck.id + "-custom-" : "custom-") + Date.now(),
-    ...(activeDeck ? { deckId: activeDeck.id } : {}),
+  const updatedFields = {
     discipline: document.getElementById("new-disc").value,
     science: hasSciences ? document.getElementById("new-sci").value : "",
     origin,
@@ -2601,7 +2724,45 @@ function saveCustomMCQ() {
     rationale: document.getElementById("new-rat").value.trim() || "Custom syllabus entry."
   };
   const storageKey = activeDeck ? "custom_deck_mcqs" : "racp_custom_mcqs";
-  const savedCustom = JSON.parse(localStorage.getItem(storageKey) || "[]");
+
+  if (editingQuestionId) {
+    const savedCustom = safeReadJson(storageKey, []);
+    const idx = Array.isArray(savedCustom) ? savedCustom.findIndex(item => item && item.id === editingQuestionId) : -1;
+    if (idx >= 0) {
+      savedCustom[idx] = { ...savedCustom[idx], ...updatedFields };
+      localStorage.setItem(storageKey, JSON.stringify(savedCustom));
+    } else if (!activeDeck) {
+      const overrides = safeReadJson("racp_question_overrides", {});
+      overrides[editingQuestionId] = { ...updatedFields };
+      localStorage.setItem("racp_question_overrides", JSON.stringify(overrides));
+    }
+
+    const qInQueue = queue.findIndex(item => item.id === editingQuestionId);
+    if (qInQueue >= 0) {
+      queue[qInQueue] = { ...queue[qInQueue], ...updatedFields };
+    }
+
+    loadState();
+    updateStats();
+    closeModal();
+    if (document.getElementById("history-modal")?.classList.contains("open")) {
+      renderHistoryList();
+    }
+    if (isSessionView) {
+      answeredCurrent = false;
+      renderCurrentQuestion();
+    } else {
+      resetQueueAndRender();
+    }
+    return;
+  }
+
+  const newItem = {
+    id: (activeDeck ? activeDeck.id + "-custom-" : "custom-") + Date.now(),
+    ...(activeDeck ? { deckId: activeDeck.id } : {}),
+    ...updatedFields
+  };
+  const savedCustom = safeReadJson(storageKey, []);
   savedCustom.push(newItem);
   localStorage.setItem(storageKey, JSON.stringify(savedCustom));
   loadState();
@@ -2718,7 +2879,15 @@ resetQueueAndRender();
 <script>
   if (window.StudySync) {
     StudySync.init({
-      keys: ["racp_srs_progress", "racp_custom_mcqs", "custom_mcq_decks", "custom_deck_mcqs", "custom_deck_progress"],
+      keys: [
+        "racp_srs_progress",
+        "racp_custom_mcqs",
+        "racp_question_overrides",
+        "racp_deleted_mcqs",
+        "custom_mcq_decks",
+        "custom_deck_mcqs",
+        "custom_deck_progress"
+      ],
       onRemoteApplied: function () {
         loadState();
         populateDropdowns();
