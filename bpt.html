@@ -1461,7 +1461,18 @@ function loadState() {
     progress = JSON.parse(localStorage.getItem("custom_deck_progress") || "{}");
     return;
   }
-  const savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+  let savedCustom = JSON.parse(localStorage.getItem("racp_custom_mcqs") || "[]");
+  if (!localStorage.getItem("racp_purged_gg_eim_v1")) {
+    const cleaned = savedCustom.filter(q => {
+      const origin = String((q && q.origin) || "").toLowerCase();
+      return !origin.includes("good guys") && !origin.includes("essentials of internal");
+    });
+    if (cleaned.length !== savedCustom.length) {
+      savedCustom = cleaned;
+      localStorage.setItem("racp_custom_mcqs", JSON.stringify(savedCustom));
+    }
+    localStorage.setItem("racp_purged_gg_eim_v1", "1");
+  }
   questions = [...DEFAULT_QUESTIONS, ...savedCustom];
   progress = JSON.parse(localStorage.getItem("racp_srs_progress") || "{}");
   let removedScheduleData = false;
@@ -2395,6 +2406,25 @@ function closeModal() {
   document.getElementById("add-modal").classList.remove("open");
 }
 
+function splitTextIntoChunks(text, maxChars = 9000) {
+  if (text.length <= maxChars) return [text];
+  const chunks = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    let end = Math.min(cursor + maxChars, text.length);
+    if (end < text.length) {
+      const doubleBreak = text.lastIndexOf("\n\n", end);
+      const lineBreak = text.lastIndexOf("\n", end);
+      if (doubleBreak > cursor + maxChars * 0.4) end = doubleBreak;
+      else if (lineBreak > cursor + maxChars * 0.4) end = lineBreak;
+    }
+    const piece = text.slice(cursor, end).trim();
+    if (piece) chunks.push(piece);
+    cursor = end;
+  }
+  return chunks;
+}
+
 async function importMCQsFromFile() {
   const fileInput = document.getElementById("import-mcq-file");
   const statusEl = document.getElementById("import-mcq-status");
@@ -2412,74 +2442,29 @@ async function importMCQsFromFile() {
   const defaultSci = hasSciences ? (document.getElementById("new-sci").value || getActiveSciences()[0]) : "";
   const activeDiscs = getActiveDisciplines();
   const activeSciences = getActiveSciences();
+  const storageKey = activeDeck ? "custom_deck_mcqs" : "racp_custom_mcqs";
+  const savedCustom = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  const seenStems = new Set(questions.map(q => q.stem.trim().toLowerCase().slice(0, 80)));
 
-  if (btn) btn.disabled = true;
-  if (statusEl) statusEl.textContent = `Reading ${file.name}...`;
-
-  try {
-    const rawText = (await file.text()).trim();
-    if (!rawText) throw new Error("The selected file is empty.");
-
-    let parsedItems = null;
-    try {
-      const maybeJson = JSON.parse(rawText);
-      if (Array.isArray(maybeJson)) parsedItems = maybeJson;
-    } catch (e) {
-      // Not raw JSON — parse via Gemini below
-    }
-
-    if (!parsedItems) {
-      const apiKey = getGeminiKey();
-      if (!apiKey) {
-        throw new Error("Non-JSON text files need a Gemini API key (set in 'gemini api settings' on the home page).");
-      }
-      if (statusEl) statusEl.textContent = "Parsing MCQs from text file with Gemini...";
-
-      const sciRule = activeSciences.length
-        ? `"science" (string, one of: ${JSON.stringify(activeSciences)}), `
-        : `"science" (string, empty string ""), `;
-
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              role: "user",
-              parts: [{
-                text: `Extract ALL multiple choice questions from the text below (it may be an Anki export, CSV/TSV, Markdown, or pasted notes). For each question, preserve its vignette/stem, four options (if a question has fewer than 4 options, keep the given options and add plausible distractors only if necessary to make 4), correct answer index (0-3), and rationale/explanation. Use "discipline" from: ${JSON.stringify(activeDiscs)} (default "${defaultDisc}" if unclear). Return ONLY a valid JSON array of objects with keys: "discipline" (string), ${sciRule}"stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3), "rationale" (string).\n\nTEXT:\n${rawText.slice(0, 60000)}`
-              }]
-            }],
-            generationConfig: { responseMimeType: "application/json" }
-          })
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || "Gemini parsing failed");
-      const outText = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-      parsedItems = JSON.parse(outText);
-    }
-
-    if (!Array.isArray(parsedItems) || !parsedItems.length) {
-      throw new Error("No valid MCQs found in the file.");
-    }
-
-    const storageKey = activeDeck ? "custom_deck_mcqs" : "racp_custom_mcqs";
-    const savedCustom = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    let imported = 0;
-
-    parsedItems.forEach((item, idx) => {
-      if (!item || typeof item.stem !== "string" || !item.stem.trim()) return;
-      if (!Array.isArray(item.options) || item.options.length !== 4) return;
-      if (item.options.some(o => typeof o !== "string" || !o.trim())) return;
+  function appendValidItems(items, batchTag) {
+    let added = 0;
+    let skipped = 0;
+    if (!Array.isArray(items)) return { added, skipped };
+    items.forEach((item, idx) => {
+      if (!item || typeof item.stem !== "string" || !item.stem.trim()) { skipped++; return; }
+      if (!Array.isArray(item.options) || item.options.length !== 4) { skipped++; return; }
+      if (item.options.some(o => typeof o !== "string" || !o.trim())) { skipped++; return; }
       const answer = Number.isInteger(item.answer) && item.answer >= 0 && item.answer <= 3
         ? item.answer
         : parseInt(item.answer, 10);
-      if (!Number.isInteger(answer) || answer < 0 || answer > 3) return;
+      if (!Number.isInteger(answer) || answer < 0 || answer > 3) { skipped++; return; }
+
+      const stemKey = item.stem.trim().toLowerCase().slice(0, 80);
+      if (seenStems.has(stemKey)) { skipped++; return; }
+      seenStems.add(stemKey);
 
       savedCustom.push({
-        id: (activeDeck ? activeDeck.id + "-import-" : "import-") + Date.now() + "-" + idx,
+        id: (activeDeck ? activeDeck.id + "-import-" : "import-") + Date.now() + "-" + batchTag + "-" + idx,
         ...(activeDeck ? { deckId: activeDeck.id } : {}),
         discipline: activeDiscs.includes(item.discipline) ? item.discipline : defaultDisc,
         science: activeSciences.length
@@ -2491,18 +2476,102 @@ async function importMCQsFromFile() {
         answer,
         rationale: (typeof item.rationale === "string" && item.rationale.trim()) || "Imported question."
       });
-      imported++;
+      added++;
     });
+    return { added, skipped };
+  }
 
-    if (!imported) throw new Error("Could not import any questions from the file (each needs a stem, 4 options, and answer 0-3).");
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.textContent = `Reading ${file.name}...`;
 
-    localStorage.setItem(storageKey, JSON.stringify(savedCustom));
+  try {
+    const rawText = (await file.text()).trim();
+    if (!rawText) throw new Error("The selected file is empty.");
+
+    let totalImported = 0;
+    let totalSkipped = 0;
+    let jsonItems = null;
+    try {
+      const maybeJson = JSON.parse(rawText);
+      if (Array.isArray(maybeJson)) jsonItems = maybeJson;
+    } catch (e) {
+      // Not raw JSON — parse in chunks via Gemini below
+    }
+
+    if (jsonItems) {
+      const res = appendValidItems(jsonItems, 0);
+      totalImported = res.added;
+      totalSkipped = res.skipped;
+      if (totalImported) {
+        localStorage.setItem(storageKey, JSON.stringify(savedCustom));
+        loadState();
+        updateStats();
+        resetQueueAndRender();
+      }
+    } else {
+      const apiKey = getGeminiKey();
+      if (!apiKey) {
+        throw new Error("Non-JSON text files need a Gemini API key (click the cloud icon in the top right to add it).");
+      }
+
+      const chunks = splitTextIntoChunks(rawText, 9000);
+      const sciRule = activeSciences.length
+        ? `"science" (string, one of: ${JSON.stringify(activeSciences)}), `
+        : `"science" (string, empty string ""), `;
+
+      for (let i = 0; i < chunks.length; i++) {
+        if (statusEl) {
+          statusEl.textContent = `Parsing part ${i + 1} of ${chunks.length} with Gemini... (${totalImported} imported so far)`;
+        }
+
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{
+                role: "user",
+                parts: [{
+                  text: `Extract EVERY multiple choice question from the text below (it may be an Anki export, CSV/TSV, Markdown, or pasted notes). Do NOT skip or summarize any questions. For each question, preserve its vignette/stem, four options (if a question has fewer than 4 options, keep the given options and add plausible distractors only if necessary to make 4; if more than 4, keep the best 4 including the correct answer), correct answer index (0-3), and rationale/explanation. Use "discipline" from: ${JSON.stringify(activeDiscs)} (default "${defaultDisc}" if unclear). Return ONLY a valid JSON array of objects with keys: "discipline" (string), ${sciRule}"stem" (string), "options" (array of exactly 4 strings), "answer" (integer 0-3), "rationale" (string).\n\nTEXT:\n${chunks[i]}`
+                }]
+              }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          }
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || `Gemini parsing failed on part ${i + 1}`);
+        const outText = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        let batchItems = [];
+        try {
+          batchItems = JSON.parse(outText);
+        } catch (parseErr) {
+          console.warn(`Could not parse JSON for chunk ${i + 1}:`, parseErr);
+          continue;
+        }
+
+        const stats = appendValidItems(batchItems, i);
+        totalImported += stats.added;
+        totalSkipped += stats.skipped;
+
+        if (stats.added > 0) {
+          localStorage.setItem(storageKey, JSON.stringify(savedCustom));
+          loadState();
+          updateStats();
+          resetQueueAndRender();
+        }
+      }
+    }
+
+    if (!totalImported) {
+      throw new Error("Could not import any new questions from the file (each needs a stem, 4 options, and answer 0-3).");
+    }
+
     fileInput.value = "";
-    loadState();
-    updateStats();
-    resetQueueAndRender();
-    if (statusEl) statusEl.textContent = `Imported ${imported} question${imported === 1 ? "" : "s"} tagged as "${originLabel}".`;
-    alert(`Imported ${imported} question${imported === 1 ? "" : "s"} tagged as "${originLabel}"!`);
+    const skipNote = totalSkipped ? ` (${totalSkipped} duplicate/invalid skipped)` : "";
+    if (statusEl) statusEl.textContent = `Imported ${totalImported} question${totalImported === 1 ? "" : "s"} tagged as "${originLabel}"${skipNote}.`;
+    alert(`Imported ${totalImported} question${totalImported === 1 ? "" : "s"} tagged as "${originLabel}"${skipNote}!`);
   } catch (err) {
     if (statusEl) statusEl.textContent = `Import error: ${err.message}`;
     alert("Import failed: " + err.message);
